@@ -17,14 +17,14 @@ test("MCP stdio server: initialize, tools/list and tools/call succeed over the o
   assert.equal(smoke.server, "dist/mcp/server.js");
   assert.deepEqual(smoke.protocolErrors, []);
   assert.equal(smoke.stdoutNonProtocolLines, 0);
-  for (const key of ["initialize", "toolsList", "describeCapabilities", "validateSpec", "getSchema"]) {
+  for (const key of ["initialize", "toolsList", "describeCapabilities", "validateSpec", "getSchema", "songSummary", "songRange", "patchSpec"]) {
     assert.equal(smoke.checks[key], true, `check ${key}`);
   }
   assert.equal(smoke.stderrHasReady, true);
 
   const byStep = Object.fromEntries(smoke.steps.map((s: any) => [s.step, s]));
   const list = byStep["tools/list"].response;
-  assert.equal(list.count, 9);
+  assert.equal(list.count, 13);
   assert.equal(list.allHaveInputSchema, true);
   assert.equal(list.allHaveOutputSchema, true);
   const call = byStep["tools/call describe_capabilities"].response;
@@ -32,7 +32,7 @@ test("MCP stdio server: initialize, tools/list and tools/call succeed over the o
   assert.equal(call.structuredContent, true);
   assert.equal(call.contentTextMatchesEnvelope, true);
   assert.equal(call.envelope.ok, true);
-  assert.equal(call.envelope.tools.length, 9);
+  assert.equal(call.envelope.tools.length, 13);
   assert.equal(call.envelope.blocks.length, 8);
   const val = byStep["tools/call validate_spec"].response;
   assert.equal(val.isError, false);

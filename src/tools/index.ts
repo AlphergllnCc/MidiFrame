@@ -25,19 +25,10 @@ import {
   DEFAULT_RULES,
 } from "../spec/defaults.js";
 
-export const TOOL_NAMES = [
-  "describe_capabilities",
-  "get_schema",
-  "validate_spec",
-  "resolve_spec",
-  "parse_midi",
-  "render_cover",
-  "render_still",
-  "render_video",
-  "inspect_frame",
-] as const;
-
-export type ToolName = (typeof TOOL_NAMES)[number];
+import { TOOL_NAMES, type ToolName, type SongData } from "../spec/types.js";
+import { summarize, rangeOf, patched, type RangeArgs, type SongSource, type PatchArgs } from "./agent.js";
+import { makeSheet, type ContactSheetArgs } from "./sheet.js";
+export { TOOL_NAMES, type ToolName, type SongSource, type RangeArgs, type PatchArgs, type ContactSheetArgs };
 
 const TOOL_META: Record<ToolName, { title: string; description: string }> = {
   describe_capabilities: {
@@ -58,7 +49,23 @@ const TOOL_META: Record<ToolName, { title: string; description: string }> = {
   },
   parse_midi: {
     title: "Parse MIDI",
-    description: "Parse a MIDI file (path or base64) with @tonejs/midi and optional meta.json into a normalized SongData (tracks, notes, bars, sections, lyrics). Never invents sections.",
+    description: "Parse MIDI with optional meta.json. For large songs pass summaryOnly:true; reuse the returned songPath (out is optional).",
+  },
+  get_song_summary: {
+    title: "Summarize SongData",
+    description: "Read songPath or inline song. Return counts, tracks, pitch ranges, meters and sections without transmitting notes.",
+  },
+  get_song_range: {
+    title: "Inspect a song range",
+    description: "Read a content-time window or inclusive one-based bars. Includes overlapping notes. Filter by trackIds and page notes with limit and offset.",
+  },
+  patch_spec: {
+    title: "Patch and validate a spec",
+    description: "Apply a partial JSON object to a spec. Arrays replace. Validate before returning or saving to a different out file.",
+  },
+  render_contact_sheet: {
+    title: "Render preview contact sheet",
+    description: "Render up to 12 preview stills into one annotated PNG. timesSec uses global film seconds including the cover. No video render.",
   },
   render_cover: {
     title: "Render cover",
@@ -144,8 +151,8 @@ export function getToolDefinitions(): Array<Record<string, any>> {
     inputSchema: (inputSchema as any)?.$defs?.[name] ?? null,
     outputSchema,
     annotations: {
-      readOnlyHint: ["describe_capabilities", "get_schema", "validate_spec", "resolve_spec", "inspect_frame"].includes(name),
-      destructiveHint: false,
+      readOnlyHint: ["describe_capabilities", "get_schema", "validate_spec", "resolve_spec", "get_song_summary", "get_song_range"].includes(name),
+      destructiveHint: ["parse_midi", "inspect_frame", "render_cover", "render_still", "render_video", "render_contact_sheet"].includes(name),
       openWorldHint: false,
     },
   }));
@@ -169,6 +176,7 @@ function describeCapabilities(_args: Record<string, any>, _cwd: string): ToolRes
     rules: { path: "/rules", keys: Object.keys(DEFAULT_RULES) },
     motion: { path: "/motion", keys: Object.keys(DEFAULT_MOTION) },
     output: { path: "/output", keys: Object.keys(DEFAULT_OUTPUT) },
+    effects: { path: "/effects", schema: "get_schema(name='spec')", optional: true },
     blocks: {
       order: "/blocks/order",
       perBlock: ["enabled", "props", "style"],
@@ -290,10 +298,18 @@ function parseMidiTool(args: Record<string, any>, cwd: string): ToolResult {
     if (args[key] !== undefined) input[key] = args[key];
   }
   const out = parseMidi(input as any);
+  if (args.summaryOnly && !out.artifacts.length) {
+    const scratch = path.resolve(cwd, "out", "tmp");
+    fs.mkdirSync(scratch, { recursive: true });
+    const dir = fs.mkdtempSync(path.join(scratch, "parse-"));
+    const songPath = path.join(dir, "song.json");
+    fs.writeFileSync(songPath, JSON.stringify(out.song, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
+    out.artifacts.push(artifactOf(songPath, "json"));
+  }
   const notes = out.song.notes?.length ?? 0;
   return success({
-    song: out.song,
-    midi: out.midi,
+    ...(args.summaryOnly ? { summary: summarize(out.song) } : { song: out.song, midi: out.midi }),
+    ...(out.artifacts[0]?.path ? { songPath: out.artifacts[0].path } : {}),
     artifacts: out.artifacts as unknown as ArtifactInfo[],
     warnings: out.warnings,
     logs: out.logs,
@@ -308,20 +324,20 @@ function parseMidiTool(args: Record<string, any>, cwd: string): ToolResult {
   });
 }
 
-function readSongForRender(spec: Record<string, any>, args: Record<string, any>, needSong: boolean): any {
-  const song = args.song !== undefined ? args.song : spec.song;
-  if (!needSong) return song ?? null;
-  if (!song || !plainObject(song)) throw new KitError("SONG_REQUIRED", "render_still / render_video need a parsed SongData: pass 'song' or include 'song' in the spec.");
-  if (!Array.isArray(song.tracks) || !Array.isArray(song.bars) || typeof song.durationSec !== "number") {
-    throw new KitError("SONG_INVALID", "song must be a normalized SongData object with tracks[], bars[] and numeric durationSec.");
+function readSong(args: Record<string, any>, cwd: string, fallback?: SongData | null): SongData {
+  if (args.song !== undefined && args.songPath !== undefined) throw new KitError("VALIDATION_ERROR", "Use song or songPath, never both.");
+  const song = args.songPath !== undefined ? readJsonFile(path.resolve(cwd, args.songPath), "SongData") : args.song ?? fallback;
+  if (song == null) throw new KitError("SONG_REQUIRED", "Pass songPath, song, or include song in the spec.");
+  if (!plainObject(song) || !Array.isArray(song.tracks) || !Array.isArray(song.bars) || !Array.isArray(song.notes) || !Number.isFinite(song.durationSec) || song.durationSec < 0) {
+    throw new KitError("SONG_INVALID", "SongData must contain tracks[], bars[], notes[] and a non-negative durationSec.");
   }
-  return song;
+  return song as SongData;
 }
 
 function preRender(args: Record<string, any>, cwd: string, needSong: boolean): { spec: any; song: any; specPath: string | null; warnings: string[] } {
   const { raw, specPath } = specFromArgs(args, cwd);
   const resolved = resolveSpec(raw as any);
-  const song = readSongForRender(resolved as any, args, needSong);
+  const song = needSong || args.song !== undefined || args.songPath !== undefined ? readSong(args, cwd, resolved.song) : resolved.song ?? null;
   const warnings: string[] = [];
   const out = resolved.output;
   if (out?.profile === "final" && out.resolution !== "3840x2160") {
@@ -498,6 +514,18 @@ export async function dispatchTool(name: string, rawArgs: unknown, options: Disp
         return resolveSpecTool(args, cwd);
       case "parse_midi":
         return parseMidiTool(args, cwd);
+      case "get_song_summary": {
+        const summary = summarize(readSong(args, cwd));
+        return success({ summary, metrics: summary.counts });
+      }
+      case "get_song_range":
+        return rangeOf(readSong(args, cwd), args as RangeArgs);
+      case "patch_spec": {
+        const { raw, specPath } = specFromArgs(args, cwd);
+        return patched(raw, specPath, args as PatchArgs, cwd);
+      }
+      case "render_contact_sheet":
+        return await makeSheet(preRender(args, cwd, true), args as ContactSheetArgs, cwd);
       case "render_cover":
         return await renderCoverTool(args, cwd);
       case "render_still":
@@ -525,3 +553,9 @@ export const TOOL_DEFINITIONS = TOOL_NAMES.map((name) => ({
   title: TOOL_META[name].title,
   description: TOOL_META[name].description,
 }));
+
+/** Typed helpers keep the same validation, file handling and failure envelopes as the CLI/MCP. */
+export const getSongSummary = (args: SongSource, options?: DispatchOptions) => dispatchTool("get_song_summary", args, options);
+export const getSongRange = (args: RangeArgs, options?: DispatchOptions) => dispatchTool("get_song_range", args, options);
+export const patchSpec = (args: PatchArgs, options?: DispatchOptions) => dispatchTool("patch_spec", args, options);
+export const renderContactSheet = (args: ContactSheetArgs, options?: DispatchOptions) => dispatchTool("render_contact_sheet", args, options);

@@ -1,6 +1,6 @@
 {
   "name": "midi-breakdown-kit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "AI-first, fully spec-driven toolkit for turning MIDI into music-breakdown covers, stills and short videos. MCP + JSON Schema + TypeScript API.",
   "type": "module",
   "license": "CC-BY-4.0",
@@ -31,6 +31,10 @@
     "schemas",
     "docs",
     "examples/demo",
+    "licenses",
+    "skills",
+    "scripts/doctor.mjs",
+    "README.zh-CN.md",
     "README.md",
     "LICENSE",
     "NOTICE.md"
@@ -49,6 +53,9 @@
     "studio:build": "npm run build && npm run build:studio",
     "ui": "npm run studio",
     "portable": "npm run studio:build && node scripts/build-portable.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "check:links": "node scripts/check-links.mjs",
+    "editor:smoke": "node scripts/editor-smoke.mjs",
     "ui:smoke": "node scripts/ui-smoke.mjs",
     "prepublishOnly": "npm run build"
   },
@@ -62,6 +69,7 @@
     "@remotion/renderer": "4.0.537",
     "@tonejs/midi": "2.0.28",
     "ajv": "8.20.0",
+    "fflate": "0.8.4",
     "image-size": "2.4.0",
     "pngjs": "7.0.0",
     "react": "19.2.0",

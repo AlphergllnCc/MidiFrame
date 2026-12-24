@@ -271,3 +271,34 @@ option { background: #ffffff; color: var(--ink); }
 @media (max-width: 1500px) {
   .agent-entry-extra { display: inline !important; }
 }
+
+/* Editor control dock. Keep the player visible while the scrollable alignment
+   table, version history and portable asset tools are open. */
+.project-tools { border-block: 1px solid var(--line); padding: 8px 0; margin: 8px 0; }
+.edit-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:4px 0; min-width:0; }
+.edit-row > label { display:inline-flex; gap:4px; align-items:center; font:12px var(--sans); color:var(--muted); }
+.edit-row input[type=number] { width:76px; min-width:0; }
+.edit-row button, .edit-row select, .edit-row input[type=number], .version-list button {
+  color:var(--ink); background:var(--paper); border:1px solid var(--line-strong);
+  border-radius:0; min-height:27px; padding:4px 8px; font:12px var(--sans);
+}
+.edit-row button:hover:not(:disabled), .version-list button:hover { border-color:var(--ink); background:var(--panel-2); }
+.edit-row button[aria-pressed=true] { color:var(--paper); background:var(--ink); border-color:var(--ink); }
+.edit-row button:disabled { opacity:.45; cursor:not-allowed; }
+.project-tools small { color:var(--dim); font:11px var(--sans); }
+.project-tools summary,.visual-assets summary,.sync-controls summary {
+  cursor:pointer; border-top:1px solid var(--line); padding:7px 0; font:600 12px var(--sans);
+}
+.version-list { display:grid; gap:4px; margin-top:4px; max-height:180px; overflow:auto; }
+.version-list button { text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.sync-controls { flex:0 0 auto; padding:4px 0 7px; max-height:190px; overflow:auto; border-top:1px solid var(--line); min-width:0; }
+.sync-controls[hidden] { display:none; }
+.wavebox { display:block; position:relative; width:100%; height:44px; padding:0; cursor:crosshair; border:1px solid var(--line); background:var(--panel-2); }
+.wavebox svg { display:block; width:100%; height:100%; fill:none; }
+.wavebox i { position:absolute; top:0; bottom:0; width:1px; background:var(--ink); pointer-events:none; }
+.sync-controls summary span { font-weight:400; margin-left:8px; color:var(--dim); }
+.anchor-table { padding:4px 8px; border:1px solid var(--line); }
+.anchor-table p,.visual-assets p { color:var(--muted); font:11px/1.5 var(--sans); margin:4px 0; }
+.asset-embed-grid { display:grid; gap:8px; }
+.asset-embed-grid label { display:grid; gap:4px; font:12px var(--sans); }
+.asset-embed-grid input[type=file] { font-size:11px; width:100%; max-width:100%; }

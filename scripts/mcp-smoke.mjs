@@ -157,7 +157,7 @@ try {
       allHaveOutputSchema: tools.every((t) => t.outputSchema && t.outputSchema.type === "object"),
     },
   });
-  record.checks.toolsList = tools.length === 9 && tools.every((t) => t.inputSchema && t.outputSchema);
+  record.checks.toolsList = tools.length === 13 && tools.every((t) => t.inputSchema && t.outputSchema);
   if (!tools.length) throw new Error(`tools/list failed: ${JSON.stringify(listRes.error ?? listRes)}`);
 
   // 3. tools/call describe_capabilities
@@ -190,7 +190,7 @@ try {
     },
   });
   record.checks.describeCapabilities =
-    Boolean(cap && cap.ok === true) && (cap.tools ?? []).length === 9 && (cap.blocks ?? []).length >= 7 && capRes.result?.isError === false;
+    Boolean(cap && cap.ok === true) && (cap.tools ?? []).length === 13 && (cap.blocks ?? []).length >= 7 && capRes.result?.isError === false;
 
   // 4. tools/call validate_spec through MCP
   const valRes = await request("tools/call", { name: "validate_spec", arguments: { specPath: "examples/demo/spec.json" } });
@@ -217,7 +217,19 @@ try {
   });
   record.checks.getSchema = Boolean(sch && sch.ok === true && sch.schema && sch.schema.type === "object" && sch.schema.properties);
 
-  record.stderrHasReady = /ready \(v\d+\.\d+\.\d+, 9 tools\) on stdio/.test(stderrText);
+  const songPath = "examples/demo/song.json";
+  for (const [key, name, args, check] of [
+    ["parseSummary", "parse_midi", { midi: "examples/demo/demo-music.mid", summaryOnly: true }, r => r.summary?.counts?.tracks > 0 && !r.song && !r.midi && fs.existsSync(r.songPath)],
+    ["songSummary", "get_song_summary", { songPath }, r => r.summary?.counts?.tracks > 0 && !r.song],
+    ["songRange", "get_song_range", { songPath, startBar: 1, endBar: 1, limit: 1 }, r => r.range?.notes?.length === 1],
+    ["patchSpec", "patch_spec", { specPath: "examples/demo/spec.json", patch: { project: { title: "Review" } } }, r => r.spec?.project?.title === "Review"],
+  ]) {
+    const call = await request("tools/call", { name, arguments: args });
+    const env = envelopeOf(call.result);
+    record.checks[key] = Boolean(env?.ok && check(env) && call.result.structuredContent);
+    record.steps.push({ step: "tools/call " + name, response: { ok: env?.ok, metrics: env?.metrics } });
+  }
+  record.stderrHasReady = /ready \(v\d+\.\d+\.\d+, 13 tools\) on stdio/.test(stderrText);
   record.protocolErrors = protocolErrors;
   record.stdoutNonProtocolLines = protocolErrors.length;
   const allOk = Object.values(record.checks).every(Boolean) && protocolErrors.length === 0;

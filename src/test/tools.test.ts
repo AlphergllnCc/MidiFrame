@@ -24,10 +24,11 @@ test("CLI: describe_capabilities prints exactly one JSON line on stdout and list
   const j = JSON.parse(nonEmpty[0]);
   assert.equal(j.ok, true);
   assert.equal(j.code, "OK");
-  assert.equal(j.tools.length, 9);
+  assert.equal(j.tools.length, 13);
   assert.deepEqual(
     j.tools.map((t: any) => t.name),
-    ["describe_capabilities", "get_schema", "validate_spec", "resolve_spec", "parse_midi", "render_cover", "render_still", "render_video", "inspect_frame"],
+    ["describe_capabilities", "get_schema", "validate_spec", "resolve_spec", "parse_midi", "render_cover", "render_still", "render_video", "inspect_frame",
+     "get_song_summary", "get_song_range", "patch_spec", "render_contact_sheet"],
   );
   assert.deepEqual(
     j.blocks.map((b: any) => b.name),

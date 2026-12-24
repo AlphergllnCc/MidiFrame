@@ -13,7 +13,7 @@ If a human typed **解说词 / narration** in Spec Studio, the exported Spec JSO
 
 Ways to call the kit (all return the same JSON envelope `{ok, code, message?, artifacts, metrics, warnings, logs}`):
 
-- **MCP (recommended):** stdio server `node dist/mcp/server.js`, 9 tools.
+- **MCP (recommended):** stdio server `node dist/mcp/server.js`, 13 tools.
 - **CLI:** `node dist/cli/index.js <tool> ...` — stdout is exactly one JSON line.
 - **TypeScript API:** `dist/api.js` → `dispatchTool(tool, args, { cwd })`.
 
@@ -21,14 +21,14 @@ Only change the **JSON Spec**. Do not edit components for design changes.
 
 ## Tools
 
-`describe_capabilities`, `get_schema`, `validate_spec`, `resolve_spec`, `parse_midi`, `render_cover`, `render_still`, `render_video`, `inspect_frame`.
+`describe_capabilities`, `get_schema`, `validate_spec`, `resolve_spec`, `parse_midi`, `get_song_summary`, `get_song_range`, `patch_spec`, `render_contact_sheet`, `render_cover`, `render_still`, `render_video`, `inspect_frame`.
 
 ## Workflow — follow this order
 
 1. **Discover:** `describe_capabilities` → `get_schema` with `{name:"spec"}` (and `input`/`output` for a specific tool when unsure).
-2. **Parse:** `parse_midi` with `{midi, meta?}` → normalized `SongData` (`tracks`, `notes`, `bars`, `sections`, `lyrics`). `sections` come only from MIDI markers or `meta.json`; never fabricate them. Keep warnings.
-3. **Draft & validate:** write a spec against the schema → `validate_spec` until `valid:true`; use `resolve_spec` to inspect the effective defaults. Only JSON: `theme`, `layout`, `blocks.order`, `blocks.<id>.{enabled,props,style}`, `project.copy`, `rules`, `motion`, `output`.
-4. **Cover & still (1080):** `render_cover` (optional) → `render_still` (default `profile:"preview"`, 1920×1080) → `inspect_frame` on the PNG. Show the cover/still and your plan. **Do not render video yet**; wait for the user/host to confirm the still.
+2. **Parse:** `parse_midi` with `{midi, meta?, summaryOnly:true, out?}` → compact summary and reusable songPath to normalized SongData on disk. Use get_song_range for detailed paginated notes, with one-based bars or half-open content seconds; avoid loading the entire song into agent context. `sections` come only from MIDI markers or `meta.json`; never fabricate them. Keep warnings.
+3. **Draft & validate:** write a spec against the schema → `validate_spec` until `valid:true`; use `resolve_spec` to inspect the effective defaults. Use patch_spec with a new output path to apply incremental changes; preserve relative asset paths by saving next to the source spec. Only JSON: `theme`, `layout`, `blocks.order`, `blocks.<id>.{enabled,props,style}`, `project.copy`, `rules`, `motion`, `output`.
+4. **Cover & still (1080):** `render_cover` (optional) → `render_still` (default `profile:"preview"`, 1920×1080) → `inspect_frame` on the PNG. Use render_contact_sheet with several global video times for inexpensive multi-frame review. Show the cover/still and your plan. **Do not render video yet**; wait for the user/host to confirm the still.
    When `narration.cues` is non-empty, pick a still frame inside a cue (`startSec ≤ frame/fps < endSec`, global time) and confirm in the PNG that the cue text is visible, readable and inside the frame. `blocks.narration.enabled:false` hides it without deleting cues.
 5. **Preview video (1080 low bitrate):** `render_video` with the spec's `output.profile:"preview"` → `inspect_frame` on the MP4 (and extract a frame with `atSec` + `out`). Present dimensions, frames, codec, bitrate and warnings for acceptance. Render one thing at a time.
 6. **Gate before 4K:** only when the user has explicitly accepted the preview and said yes to 4K. If they did not, ask: “预览已验收，可以渲 4K 成片吗？”
@@ -58,7 +58,7 @@ Only change the **JSON Spec**. Do not edit components for design changes.
 ```bash
 node dist/cli/index.js describe_capabilities
 node dist/cli/index.js get_schema --json '{"name":"spec"}'
-node dist/cli/index.js parse_midi --midi examples/demo/demo-music.mid --meta examples/demo/meta.json
+node dist/cli/index.js parse_midi --midi examples/demo/demo-music.mid --meta examples/demo/meta.json --summary-only true --out out/song.json
 node dist/cli/index.js render_still --spec examples/demo/spec.json --song examples/demo/song.json --out out/demo/still.png
 node dist/cli/index.js render_video --spec examples/demo/spec.json --song examples/demo/song.json --out out/demo/preview.mp4
 node dist/cli/index.js inspect_frame --path out/demo/preview.mp4

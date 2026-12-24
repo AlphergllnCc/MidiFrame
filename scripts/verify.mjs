@@ -107,12 +107,13 @@ try {
   const cap = descParsed.value;
   const envKeys = ["ok", "code", "artifacts", "metrics", "warnings", "logs"];
   const envOk = cap && envKeys.every((k) => k in cap);
-  const expectedTools = ["describe_capabilities", "get_schema", "validate_spec", "resolve_spec", "parse_midi", "render_cover", "render_still", "render_video", "inspect_frame"];
+  const expectedTools = ["describe_capabilities", "get_schema", "validate_spec", "resolve_spec", "parse_midi", "render_cover", "render_still", "render_video", "inspect_frame",
+    "get_song_summary", "get_song_range", "patch_spec", "render_contact_sheet"];
   const toolNames = (cap?.tools ?? []).map((t) => t.name ?? t);
   const blockNames = (cap?.blocks ?? []).map((b) => b.name ?? b);
   check(
     "cli_describe_capabilities",
-  desc.status === 0 && !descParsed.error && cap?.ok === true && envOk && expectedTools.every((t) => toolNames.includes(t)) && toolNames.length === 9 && blockNames.length === 8 && blockNames.includes("narration") && String(desc.stderr ?? "").trim() === "",
+  desc.status === 0 && !descParsed.error && cap?.ok === true && envOk && expectedTools.every((t) => toolNames.includes(t)) && toolNames.length === expectedTools.length && blockNames.length === 8 && blockNames.includes("narration") && String(desc.stderr ?? "").trim() === "",
     `exit ${desc.status}; stdout lines=${descParsed.lines}; stderr bytes=${Buffer.byteLength(desc.stderr ?? "")}; tools=${toolNames.length}; blocks=${blockNames.length}`,
     { tools: toolNames, blocks: blockNames, version: cap?.version, specVersion: cap?.specVersion, stdoutBytes: Buffer.byteLength(desc.stdout ?? "") },
   );
@@ -215,7 +216,7 @@ try {
     "package.json",
     "tsconfig.json",
     ".gitignore",
-    ...["docs", "src", "examples", "schemas", "scripts", "skill", ".github"].flatMap((d) => (fs.existsSync(path.join(ROOT, d)) ? walk(path.join(ROOT, d)) : [])),
+    ...["docs", "src", "examples", "schemas", "scripts", "skill", "skills", "studio/src", ".github"].flatMap((d) => (fs.existsSync(path.join(ROOT, d)) ? walk(path.join(ROOT, d)) : [])),
   ].filter((p) => {
     const abs = path.isAbsolute(p) ? p : path.join(ROOT, p);
     return fs.existsSync(abs) && !/\.(png|jpg|jpeg|webp|mid|mp4|woff2?|ttf|otf)$/i.test(p) && !p.endsWith("package-lock.json");

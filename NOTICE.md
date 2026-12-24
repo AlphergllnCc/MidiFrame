@@ -2,7 +2,7 @@
 
 This project is released under the **Creative Commons Attribution 4.0 International License
 (CC BY 4.0; see `LICENSE`)**. It builds on the following third-party software. Versions below
-match `package.json` / `package-lock.json` at v0.1.0.
+match `package.json` / `package-lock.json` at v0.3.0.
 
 ## Attribution (CC BY 4.0)
 
@@ -27,7 +27,9 @@ Third-party components listed below keep their own licences; CC BY 4.0 does not 
 | `@tonejs/midi` | 2.0.28 | MIT | MIDI parsing (`parse_midi`). No hand-written MIDI parser. |
 | `ajv` | 8.20.0 | MIT | JSON Schema (draft 2020-12) validation of specs, tool args and schemas. |
 | `image-size` | 2.4.0 | MIT | Image dimension probing for `inspect_frame`. |
-| `pngjs` | 7.0.0 | MIT | Pixel-level comparison in demo verification scripts. |
+| `pngjs` | 7.0.0 | MIT | Contact sheets and pixel-level verification. |
+| `fflate` | 0.8.4 | MIT | ZIP project exchange and release archives. |
+| `@remotion/player` | 4.0.537 | Remotion License | Interactive Studio preview. |
 | `react`, `react-dom` | 19.2.0 | MIT | UI runtime for Remotion compositions. |
 
 Dev dependencies: `typescript` 5.9.3 (Apache-2.0), `@types/node` 26.6.6 (MIT), `@types/react` / `@types/react-dom` 19.2.0 (MIT), `@types/pngjs` 6.0.5 (MIT).

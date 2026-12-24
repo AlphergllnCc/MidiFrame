@@ -40,26 +40,11 @@ try {
       process.exit(1);
     }
   }
-  if (!fs.existsSync(path.join(ROOT, "examples/demo/song.json")) || !fs.existsSync(path.join(ROOT, "examples/demo/demo-music.mid"))) {
-    console.error("[alternate] demo assets missing — generating them");
-    const g = runNode(["scripts/generate-demo.mjs"], "generate-demo");
-    if (g.status !== 0) {
-      console.error(g.stdout + g.stderr);
-      process.exit(1);
-    }
-    const p = runNode(
-      ["dist/cli/index.js", "parse_midi", "--midi", "examples/demo/demo-music.mid", "--meta", "examples/demo/meta.json", "--out", "examples/demo/song.json"],
-      "parse_midi",
-    );
-    if (p.status !== 0) {
-      console.error(p.stdout + p.stderr);
-      process.exit(1);
-    }
-  }
-
   const { dispatchTool } = await import("../dist/tools/index.js");
   const cwd = ROOT;
-  const song = JSON.parse(fs.readFileSync(path.join(ROOT, "examples/demo/song.json"), "utf8"));
+  const parsed = await dispatchTool("parse_midi", { midi: "examples/demo/demo-music.mid", meta: "examples/demo/meta.json", out: "out/demo/song.json" }, { cwd });
+  if (!parsed.ok) die("parse_midi", parsed);
+  const song = JSON.parse(fs.readFileSync(path.join(ROOT, "out/demo/song.json"), "utf8"));
   const steps = [];
   const record = async (label, tool, args) => {
     const res = await dispatchTool(tool, args, { cwd });

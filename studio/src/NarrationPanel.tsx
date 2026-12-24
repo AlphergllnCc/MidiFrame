@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import { nearest } from "./SyncControls.js";
 import { getTimeline } from "../../src/engine/timeline.js";
 import type { NarrationCue, ResolvedSpec, SongData } from "../../src/spec/types.js";
 
@@ -10,6 +11,7 @@ interface NarrationPanelProps {
   mode: "video" | "cover";
   onCuesChange: (cues: NarrationCue[]) => void;
   onSeekSec: (sec: number) => void;
+  snapPoints?: number[];
   onApplySpec: (spec: ResolvedSpec) => void;
   onToast: (message: string) => void;
 }
@@ -32,7 +34,7 @@ function basename(p: string): string {
  * GLOBAL seconds (0 = first frame, cover/intro included). There is no second draft
  * store: what you see here is exactly what the exported Spec JSON / AI tools read.
  */
-export default function NarrationPanel({ spec, song, frame, mode, onCuesChange, onSeekSec, onApplySpec, onToast }: NarrationPanelProps) {
+export default function NarrationPanel({ spec, song, frame, mode, onCuesChange, onSeekSec, snapPoints = [], onApplySpec, onToast }: NarrationPanelProps) {
   const tl = useMemo(() => getTimeline(spec, song), [spec, song]);
   const fps = tl.fps || 30;
   const totalT = Math.max(0.05, tl.totalSeconds);
@@ -40,6 +42,7 @@ export default function NarrationPanel({ spec, song, frame, mode, onCuesChange, 
   const contentSec = tl.contentSeconds;
   const endSec = tl.endStartSec;
   const minDur = 1 / fps;
+  const snapTime=(t:number)=>Math.round(nearest(t,snapPoints)*fps)/fps;
   const cues: NarrationCue[] = Array.isArray(spec.narration?.cues) ? (spec.narration!.cues as NarrationCue[]) : [];
   const cuesRef = useRef(cues);
   cuesRef.current = cues;
@@ -156,7 +159,7 @@ export default function NarrationPanel({ spec, song, frame, mode, onCuesChange, 
     onToast(`已删除解说词 #${String(i + 1).padStart(2, "0")}`);
   };
   const addCue = (): void => {
-    const start = Math.max(0, Math.min(totalT - minDur, round3(frame / fps)));
+    const start = Math.max(0, Math.min(totalT - minDur, round3(snapTime(frame / fps))));
     let end = Math.min(totalT, round3(start + 3));
     if (end - start < minDur) end = totalT;
     const id = `cue-${Date.now().toString(36)}-${nextNumber.current++}`;
@@ -187,7 +190,7 @@ export default function NarrationPanel({ spec, song, frame, mode, onCuesChange, 
     let moved = false;
     setSelected(index);
     if (kind === "move") onSeekRef.current(origS);
-    const snapFrame = (v: number): number => Math.round(v * fps) / fps;
+    const snapFrame = snapTime;
     const onMove = (ev: PointerEvent): void => {
       if (!moved && Math.abs(ev.clientX - startX) < 2) return;
       moved = true;
@@ -195,8 +198,7 @@ export default function NarrationPanel({ spec, song, frame, mode, onCuesChange, 
       let s = origS;
       let en = origE;
       if (kind === "move") {
-        const d = snapFrame(dx);
-        s = origS + d;
+        s = snapFrame(origS + dx);
         en = s + dur;
         if (s < 0) {
           s = 0;
@@ -227,7 +229,7 @@ export default function NarrationPanel({ spec, song, frame, mode, onCuesChange, 
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width <= 0) return;
     const sec = ((e.clientX - rect.left) / rect.width) * totalT;
-    onSeekRef.current(Math.max(0, Math.min(totalT, Math.round(sec * fps) / fps)));
+    onSeekRef.current(Math.max(0, Math.min(totalT, snapTime(sec))));
   };
 
   const narrationOn = (() => {

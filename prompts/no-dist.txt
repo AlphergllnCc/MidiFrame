@@ -1,5 +1,5 @@
 
-[MidiFrame] 没有找到 dist\ui\server.js。
-[MidiFrame] 请使用 Studio 可运行包（studio-win64.zip），或在源码目录运行 npm run studio:build。
-[MidiFrame] 按任意键关闭本窗口。
-
+[MidiFrame] 当前目录是源码包，或缺少编译产物。尚未安装任何依赖。
+[MidiFrame] 要直接启动，请下载文件名以 studio-win64.zip 结尾的预构建包。
+[MidiFrame] 从源码运行请先打开终端，依次执行 npm ci 和 npm run studio:build，再双击 start.bat。
+[MidiFrame] 按任意键关闭窗口。

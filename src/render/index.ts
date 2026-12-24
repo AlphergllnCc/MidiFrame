@@ -4,7 +4,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundle } from "@remotion/bundler";
 import { openBrowser, renderMedia, renderStill, selectComposition } from "@remotion/renderer";
-import type { ResolvedSpec, SongData } from "../spec/types.js";
+import type { AudioOutSpec, ResolvedSpec, SongData } from "../spec/types.js";
+import { audioConfig, anchorError } from "../spec/audio-sync.js";
+import { audioMuxArgs } from "./audio-plan.js";
 import { PROJECT_ROOT } from "../paths.js";
 import { KitError, errorMessage } from "../errors.js";
 import { artifactOf, failure, success, toFailure, type ArtifactInfo, type ToolResult } from "../result.js";
@@ -313,10 +315,11 @@ export async function renderStillTool(input: RenderStillArgs): Promise<ToolResul
   const warnings: string[] = [];
   try {
     const specIn = requireSpec(input.spec);
-    if (!input.song) throw new KitError("SONG_REQUIRED", "render_still needs a parsed SongData in `song` (use parse_midi first).");
+    const song = input.song ?? specIn.song;
+    if (!song) throw new KitError("SONG_REQUIRED", "render_still needs a parsed SongData in `song` (use parse_midi first).");
     const { abs, ext } = outPathOf(input.out, cwd, [".png", ".jpg", ".jpeg", ".webp"]);
     const kind = imageKind(ext);
-    const prepared = prepare({ spec: specIn, song: input.song, specPath: input.specPath ?? null, cwd });
+    const prepared = prepare({ spec: specIn, song, specPath: input.specPath ?? null, cwd });
     warnings.push(...prepared.warnings);
     const tl = getTimeline(prepared.spec, prepared.song);
     const eff = effectiveRenderProfile(prepared.spec);
@@ -334,7 +337,7 @@ export async function renderStillTool(input: RenderStillArgs): Promise<ToolResul
         if (!Number.isFinite(s)) throw new KitError("VALIDATION_ERROR", "atSec must be a finite number");
         atSec = Math.max(0, Math.min(Math.max(0, (tl.totalFrames - 1) / tl.fps), s));
       } else {
-        const contentStart = tl.coverActive ? tl.coverSeconds : 0;
+        const contentStart = tl.contentStartSec;
         atSec = contentStart + Math.max(0, Math.min(1.5, tl.contentSeconds * 0.4));
       }
       frame = Math.max(0, Math.min(tl.totalFrames - 1, Math.round(atSec * tl.fps)));
@@ -400,13 +403,12 @@ export async function renderStillTool(input: RenderStillArgs): Promise<ToolResul
 // render_video (+ ffmpeg audio mux)
 // ---------------------------------------------------------------------------
 
-function resolveAudio(spec: ResolvedSpec, baseDir: string, cwd: string): { abs: string; cfg: Record<string, any> } | null {
-  if (spec.output?.includeAudio === false) return null;
-  let cfg: any = spec.output?.audio ?? null;
-  if (cfg == null && spec.audio != null) cfg = typeof spec.audio === "string" ? { path: spec.audio } : spec.audio;
+function resolveAudio(spec: ResolvedSpec, song: SongData, baseDir: string, cwd: string): { abs: string; cfg: AudioOutSpec } | null {
+  const cfg = audioConfig(spec, song);
   if (!cfg) return null;
-  if (typeof cfg === "string") cfg = { path: cfg };
-  if (!cfg.path) return null;
+  if (!cfg.path?.trim()) throw new KitError("AUDIO_NOT_FOUND", "Audio source has no path.");
+  const badAnchor = anchorError(cfg.anchors);
+  if (badAnchor || !Number.isFinite(cfg.offsetSec ?? 0)) throw new KitError("SPEC_INVALID", badAnchor ?? "Invalid audio offset.");
   let abs: string;
   if (/^file:\/\//i.test(cfg.path)) {
     try {
@@ -436,23 +438,20 @@ async function muxAudio(args: {
   audioPath: string;
   outPath: string;
   durationSec: number;
-  offsetSec: number;
-  gainDb: number;
+  startSec: number;
+  cfg: AudioOutSpec;
   bitrate: string;
-  loop: boolean;
   timeoutMs: number;
 }): Promise<MuxResult> {
   const bin = process.env.FFMPEG_PATH || "ffmpeg";
-  const ff: string[] = ["-y", "-hide_banner", "-loglevel", "error", "-i", args.videoPath];
-  if (args.loop) ff.push("-stream_loop", "-1");
-  if (args.offsetSec < 0) ff.push("-ss", Math.abs(args.offsetSec).toFixed(4));
-  ff.push("-i", args.audioPath);
-  ff.push("-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy");
-  const filters: string[] = [];
-  if (args.offsetSec > 0) filters.push(`adelay=${Math.round(args.offsetSec * 1000)}:all=1`);
-  if (Number.isFinite(args.gainDb) && args.gainDb !== 0) filters.push(`volume=${args.gainDb}dB`);
-  if (filters.length) ff.push("-af", filters.join(","));
-  ff.push("-c:a", "aac", "-b:a", args.bitrate, "-ar", "48000", "-t", args.durationSec.toFixed(6), "-movflags", "+faststart", args.outPath);
+  const ff = audioMuxArgs(args.videoPath, args.audioPath, args.outPath, args.cfg, args.startSec, args.durationSec, args.bitrate);
+  // Bypass the Windows command-line limit on projects with many anchors.
+  const graphIndex = ff.indexOf("-filter_complex");
+  if (ff[graphIndex + 1].length > 16000) {
+    const graphFile = path.join(process.env.TMP || os.tmpdir(), "sync.ffscript");
+    fs.writeFileSync(graphFile, ff[graphIndex + 1], { encoding: "utf8", flag: "wx" });
+    ff.splice(graphIndex, 2, "-filter_complex_script", graphFile);
+  }
   const r = await runProcess(bin, ff, { timeoutMs: args.timeoutMs, maxBytes: 2 * 1024 * 1024 });
   if (r.spawnError === "ENOENT") throw new KitError("FFMPEG_NOT_FOUND", "ffmpeg was not found on PATH (or FFMPEG_PATH). It is required to mux output.audio into the MP4.");
   return { code: r.code, stderr: r.stderr, timedOut: r.timedOut };
@@ -476,16 +475,18 @@ export async function renderVideo(input: RenderVideoArgs): Promise<ToolResult> {
   let outAbs = "";
   try {
     const specIn = requireSpec(input.spec);
-    if (!input.song) throw new KitError("SONG_REQUIRED", "render_video needs a parsed SongData in `song` (use parse_midi first).");
+    const song = input.song ?? specIn.song;
+    if (!song) throw new KitError("SONG_REQUIRED", "render_video needs a parsed SongData in `song` (use parse_midi first).");
     if (!specIn.output) throw new KitError("SPEC_INVALID", "Resolved spec is missing output; call resolve_spec first.");
     const target = outPathOf(input.out, cwd, [".mp4", ".m4v", ".mov", ".webm", ".mkv"]);
     outAbs = target.abs;
-    const prepared = prepare({ spec: specIn, song: input.song, specPath: input.specPath ?? null, cwd });
+    const prepared = prepare({ spec: specIn, song, specPath: input.specPath ?? null, cwd });
     warnings.push(...prepared.warnings);
     const spec = prepared.spec;
     const tl = getTimeline(spec, prepared.song);
     if (tl.totalFrames < 1) throw new KitError("RENDER_FAILED", "Timeline has no frames; check layout/minDurationSec");
-    const audio = resolveAudio(spec, prepared.baseDir, cwd);
+    const audio = resolveAudio(spec, prepared.song, prepared.baseDir, cwd);
+    if (!audio && spec.output.includeAudio !== false) warnings.push("No audio source configured. The video will be silent.");
     const ext = target.ext;
     if (audio && ![".mp4", ".m4v", ".mov"].includes(ext)) {
       throw new KitError("AUDIO_CONTAINER_UNSUPPORTED", `Audio mux is only supported for .mp4/.m4v/.mov (AAC); got "${ext}". Use an .mp4 output or disable output.audio.`);
@@ -561,19 +562,17 @@ export async function renderVideo(input: RenderVideoArgs): Promise<ToolResult> {
     logs.push(`video stream rendered (${fs.existsSync(renderPath) ? fs.statSync(renderPath).size : 0} bytes)`);
 
     if (audio && silentTmp) {
-      const offsetSec = Number.isFinite(Number(audio.cfg.offsetSec)) ? Number(audio.cfg.offsetSec) : 0;
-      const gainDb = Number.isFinite(Number(audio.cfg.gainDb)) ? Number(audio.cfg.gainDb) : 0;
+      const startSec = (frameRange?.[0] ?? 0) / fps;
       const bitrate = typeof audio.cfg.bitrate === "string" && audio.cfg.bitrate ? audio.cfg.bitrate : eff.audioBitrate;
-      logs.push(`muxing audio (${path.basename(audio.abs)}, offset ${offsetSec}s, gain ${gainDb}dB, bitrate ${bitrate}, loop=${Boolean(audio.cfg.loop)})`);
+      logs.push(`muxing audio (${path.basename(audio.abs)}, global start ${startSec}s, offset ${audio.cfg.offsetSec ?? 0}s, anchors ${audio.cfg.anchors?.length ?? 0}, gain ${audio.cfg.gainDb ?? 0}dB, bitrate ${bitrate}, loop=${Boolean(audio.cfg.loop)})`);
       const mux = await muxAudio({
         videoPath: silentTmp,
         audioPath: audio.abs,
         outPath: outAbs,
         durationSec,
-        offsetSec,
-        gainDb,
+        startSec,
+        cfg: audio.cfg,
         bitrate,
-        loop: Boolean(audio.cfg.loop),
         timeoutMs: Math.max(30_000, timeoutMs / 2),
       });
       if (mux.code !== 0 || !fs.existsSync(outAbs) || fs.statSync(outAbs).size === 0) {

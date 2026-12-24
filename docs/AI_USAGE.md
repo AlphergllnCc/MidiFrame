@@ -9,7 +9,7 @@ This kit is built for an **AI agent as the primary user**. The main surfaces are
 ## Agent loop (copy this)
 
 1. **Discover** — `describe_capabilities` → tool names, 8 blocks (including `narration`), configurable groups, version. `get_schema {name:"spec"}` → the form to fill. For a single tool, `get_schema {name:"input", tool:"render_still"}`.
-2. **Parse the music** — `parse_midi {midi, meta?, out?}`. Read `song`: `tracks` (ids, names, `isDrum`), `sections` (or none), `bars`, `notes`, `lyrics`, `durationSec`, `warnings`. Never fill in missing sections/lyrics in the spec: if the author didn't supply them (markers/meta), leave them absent or ask the human. Keep the returned `SongData` for the render calls.
+2. **Parse the music** — `parse_midi {midi, meta?, summaryOnly:true, out?}`. Read `summary`: `tracks` (ids, names, `isDrum`), section spans (or none), `counts` (bars/notes/lyrics), `durationSec`, and envelope `warnings`. Never fill in missing sections/lyrics in the spec: if the author didn't supply them (markers/meta), leave them absent or ask the human. Reuse the returned `songPath` for render calls; inspect only needed content with `get_song_summary` and paginated `get_song_range` (one-based bars or half-open content seconds). Do not paste full SongData into context.
 3. **Design in JSON** — start from `defaults` (visible in `resolve_spec` on any valid spec, or `src/spec/defaults.ts`). Edit `theme`, `layout`, `project.copy`, `blocks.<id>.props`, `rules`, `motion`, `output`. For custom look: override `theme.colors`, `theme.fonts`, `theme.tracks`, `theme.textures`; for different geometry: `layout.columns`, `layout.page`, `layout.cover`, `layout.width/height`, and `rules.barsPerScreen` / `rules.playheadX`.
 4. **Validate + resolve** — `validate_spec {specPath}`. Fix every `severity:"error"`. Read warnings (missing song, silent video, unknown block, block not in order). `resolve_spec` to see the effective merged spec and defaults (nulls, arrays, deep merge).
 5. **Render cheap → expensive, with a delivery gate** — `render_cover` (no song needed) → `render_still` at `output.stillAtSec` (preview 1920×1080) → `inspect_frame` the PNG (actual width/height/bytes/texts) → `render_video profile=preview` (1080, CRF 28, low bitrate) → inspect a frame → **only after the user/host accepts the still and preview** switch `output.profile="final"` and run `render_video` (3840×2160, hard-CBR 48M default). Never jump to 4K on your own; never silently downgrade. For a 4K QA sample use `frameRange:[300,329]` (30 frames), not the full film. Renders are serialized; never run `render_video` in parallel.
@@ -25,7 +25,7 @@ You are designing a music-breakdown video with midi-breakdown-kit.
 Inputs: <midi path> <meta.json path or "none"> <brief: mood, palette, type, copy, aspect, duration>.
 Constraints:
 - Use the MCP tools only (describe_capabilities, get_schema, parse_midi,
-  validate_spec, resolve_spec, render_cover, render_still, render_video, inspect_frame).
+  validate_spec, resolve_spec, get_song_summary, get_song_range, patch_spec, render_contact_sheet, render_cover, render_still, render_video, inspect_frame).
 - Never invent lyrics, sections or song metadata. If absent, leave them out.
 - All copy comes from the brief; do not add slogans or translate names unless asked.
 - Keep the whole look in the spec. Do not modify source components.
@@ -58,7 +58,7 @@ Deliver: spec.json, song.json, cover.png, still.png, preview video, (after appro
 缺省数据不要编造：没有 tempo 就用 120 BPM / 4/4 并读 warnings；没有段落、歌词或文案就留空或先问我，绝不虚构。
 
 【接入】
-- 主接口：MCP stdio（node dist/mcp/server.js），9 个工具：describe_capabilities、get_schema、validate_spec、resolve_spec、parse_midi、render_cover、render_still、render_video、inspect_frame。
+- 主接口：MCP stdio（node dist/mcp/server.js），13 个工具：describe_capabilities、get_schema、validate_spec、resolve_spec、parse_midi、get_song_summary、get_song_range、patch_spec、render_contact_sheet、render_cover、render_still、render_video、inspect_frame。
 - 不接 MCP 也能跑：CLI 为 node dist/cli/index.js <tool> ...（stdout 只有一行 JSON）；也可用 TypeScript API（dist/api.js 的 dispatchTool）。
 - 先读 README.zh-CN.md（或 README.md）与 docs/AI_USAGE.md；需要细节再查 docs/SPEC.md、docs/TOOLS.md。
 
@@ -82,10 +82,13 @@ Deliver: spec.json, song.json, cover.png, still.png, preview video, (after appro
 ```bash
 node dist/cli/index.js describe_capabilities
 node dist/cli/index.js get_schema --json '{"name":"spec"}'
-node dist/cli/index.js parse_midi --midi examples/demo/demo-music.mid --meta examples/demo/meta.json
+node dist/cli/index.js parse_midi --midi examples/demo/demo-music.mid --meta examples/demo/meta.json --summary-only true --out out/song.json
 ```
 
-期望依次得到：`ok:true`、tools 共 9 个、blocks 共 8 个；`ok:true` 且返回 spec 的 JSON Schema；`ok:true`、5 tracks、271 notes、8 bars、2 sections。三步都通过，再让 Agent 进入正式工作流。
+期望依次得到：`ok:true`、tools 共 13 个、blocks 共 8 个；`ok:true` 且返回 spec 的 JSON Schema；`ok:true`、5 tracks、271 notes、8 bars、2 sections。三步都通过，再让 Agent 进入正式工作流。
+
+## Agent iteration (v0.3)
+Keep the song on disk via songPath. Use get_song_range for a short range and page large results. Read the current spec, submit only the requested changes with patch_spec and a new JSON path (same directory when using relative assets). Render a contact sheet at representative global times, inspect the image, then make the next patch. No source edits or repeated full song payload required.
 
 ## How to customize (recipes)
 
@@ -154,7 +157,7 @@ The alternate spec changes: `theme.colors` (deep green → warm paper/terracotta
 | `src/midi/parse.ts`, `gm.ts` | `@tonejs/midi` wrapper, bars/tempo/markers, GM drum names, track roles/colors. |
 | `src/engine/Root.tsx`, `blocks/*` | Remotion compositions and 7 block components. |
 | `src/render/index.ts`, `prepare.ts`, `assets.ts`, `probe.ts` | Bundle/select/render, asset inlining, ffprobe/ffmpeg. |
-| `src/tools/index.ts` | The 9 tool implementations + JSON-Schema-checked dispatch. |
+| `src/tools/index.ts` | The 13 tool implementations + JSON-Schema-checked dispatch. |
 | `src/mcp/server.ts`, `src/cli/index.ts`, `src/api.ts` | Official MCP SDK server, machine CLI, public TS API. |
 | `scripts/` | demo, demo:alternate, mcp-smoke, verify, demo asset generator. |
-| `src/test/` | 19 node:test tests (schema, merge, MIDI, tools, CLI, MCP, inspect). |
+| `src/test/` | node:test tests (schema, merge, MIDI, tools, CLI, MCP, inspect). |

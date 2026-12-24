@@ -12,10 +12,11 @@ The spec is the only design surface. If a value affects pixels, copy, timing or 
 6. [Blocks](#blocks)
 7. [Rules](#rules)
 8. [Motion](#motion)
-9. [Output and audio](#output-and-audio)
-10. [Embedded song / SongData](#embedded-song--songdata)
-11. [Assets and paths](#assets-and-paths)
-12. [Extending](#extending)
+9. [Effects](#effects)
+10. [Output and audio](#output-and-audio)
+11. [Embedded song / SongData](#embedded-song--songdata)
+12. [Assets and paths](#assets-and-paths)
+13. [Extending](#extending)
 
 ## Lifecycle
 
@@ -59,6 +60,7 @@ spec.json ──► validate_spec ──► resolve_spec (effective spec; defaul
 | `blocks` | yes | `order` array + one entry per block id with `enabled`, `props`, `style`. |
 | `rules` | no | MIDI roll behavior: empty-track hiding, bars per screen, note labels, playhead, lyric lead. |
 | `motion` | no | Durations, easing, particle settings. |
+| `effects` | no | Opt-in narration-linked track focus, unison, velocity accents, shots and authored chord labels. |
 | `output` | no | Resolution/fps/codec/crf/bitrate/audio/still frame defaults. |
 | `song` | no | Embedded `SongData` (alternative to passing `song` to render tools). |
 | `audio` | no | Spec-level audio shortcut (path or audio object); see [Output and audio](#output-and-audio). |
@@ -151,7 +153,7 @@ A one-line status bar over the content area.
 The section pill shows the current section label; progress bar shows current bar within the song. Clock shows `content time / total content duration`, plus total duration.
 
 ### `midiRoll`
-The right-hand note grid. Geometry: fixed playhead at x = `rules.playheadX` inside the page; time maps linearly to x at the playhead; the window shows `rules.barsPerScreen` bars (page width = `layout.page.width`, scaled to the available column). Notes are **not quantized**: start/duration/velocity come from the MIDI; rests are whitespace.
+The right-hand note grid. Geometry: fixed playhead at the note area's left edge plus `rules.playheadX` (excluding the pitch axis); time maps linearly to x at the playhead; the window shows `rules.barsPerScreen` bars (page width = `layout.page.width`, scaled to the available column). Notes are **not quantized**: start/duration/velocity come from the MIDI; rests are whitespace.
 
 | Prop | Default | Meaning |
 | --- | --- | --- |
@@ -165,7 +167,7 @@ Behavior from `rules`/`theme`:
 - **Empty-track hiding**: `rules.hideEmptyTracks` + `rules.emptyTrackHideSec` (default 5 s). A track with no note in the trailing window is removed from the layout entirely (not shrunk/left empty), with `rowHeight.transitionSec` row-height transition. Tracks return when notes reappear. Empty tracks are never listed in the demo song because all five are active within the window at the sampled times.
 - **Track colors**: `theme.tracks[slug]`, else role-based `note` / `noteBass` / `noteDrum`.
 - **Note names**: `rules.labelStrategy` ∈ `sparse` (default: inside notes when they fit and are spaced ≥ `noteNameMinGapPx`; only same-onset highest note when collisions), `top` (names in the lane header area), `all`, `none`. `noteNameMinDurSec` filters very short notes. Notes carry at most one name; drum notes use GM drum names when available (`Crash`, `Hat`, `Kick`, `Open Hat`, …).
-- **Playhead**: fixed x (`rules.playheadX`), width `rules.playheadWidth`; it does not move with time.
+- **Playhead**: fixed offset (`rules.playheadX`) from the note area, width `rules.playheadWidth`; it does not move with time.
 
 ### `lyrics`
 Left-panel "liner notes" card. The active line is the timed lyric whose `[startSec - lyricsLeadSec, endSec)` contains the content time; if none, the block shows `project.copy.instrumentalNote`.
@@ -237,11 +239,12 @@ Narration is **user-authored data in the spec**, written by the Studio 「解说
 | --- | --- | --- |
 | `emptyTrackHideSec` | 5 | Trailing seconds without notes before a lane is removed. |
 | `hideEmptyTracks` | true | Master switch for removing empty lanes. |
+| `emptyTrackLeadSec` | rowHeight.transitionSec | Seconds before the next note to start restoring its lane. |
 | `barsPerScreen` | 3 | Bars visible per roll page (1–8). The roll pages through the song; content duration follows the song. |
 | `labelStrategy` | `"sparse"` | `sparse` \| `top` \| `all` \| `none`. |
 | `noteNameMinGapPx` | 36 | Minimum horizontal gap used by sparse labels. |
 | `noteNameMinDurSec` | 0.16 | Notes shorter than this are not named. |
-| `playheadX` | 380 | Fixed playhead x inside the roll page. |
+| `playheadX` | 380 | Playhead offset from the note area (excluding the pitch axis); the grid, notes and playhead share this origin. |
 | `playheadWidth` | 2 | Playhead stroke width. |
 | `lyricsLeadSec` | 0.35 | Seconds a lyric line becomes active before its start. |
 
@@ -254,7 +257,7 @@ Narration is **user-authored data in the spec**, written by the Studio 「解说
 | `coverSeconds` | 3 | Cover duration at the start of the video timeline. |
 | `endCardSeconds` | 2.4 | End-card duration at the end. |
 | `transitionSec` | 0.25 | Fade/hand-off duration between opening, content and end. |
-| `pageTransitionSec` | 0.32 | Roll page transition. |
+| `pageTransitionSec` | 0.32 | Continuous roll scale interpolation between page metrics. |
 | `easing` | `"cubic-bezier(0.22, 1, 0.36, 1)"` | CSS easing used by transitions. |
 | `particles.enabled` | true | Ambient particle layer (content area). |
 | `particles.count` | 16 | 0–120. |
@@ -264,6 +267,29 @@ Narration is **user-authored data in the spec**, written by the Studio 「解说
 | `particles.sizeMin` / `sizeMax` | 2 / 5 | Dot size range in px. |
 
 Timeline: `coverSeconds` + content duration (= last bar end; `max(last note, last bar end)` for the demo) + `endCardSeconds`. For the demo: 2.0 + 18.4615 + 2.0 = 22.4615 s → 674 frames at 30 fps (22.4667 s). `output.stillAtSec` is in **whole-composition seconds** (cover included): demo 9.8 s is frame 294, content time 7.8 s (bar 4, section B, five lanes live) — pick `coverSeconds + desired content time`.
+
+## Effects
+
+All these effects are opt-in. Shot and chord cue times are GLOBAL seconds including the cover;
+a cue is active from its start (inclusive) to its end (exclusive).
+Use actual track IDs from the parsed SongData (replace the illustrative IDs below).
+
+```json
+"effects": {
+  "focus": {"trackIds":["track-a"], "followNarration":true, "dim":0.32},
+  "unison":{"enabled":true,"minTracks":2,"windowSec":0.04,"matchPitch":false},
+  "velocity":{"brightness":true,"particles":true},
+  "shots":[{"startSec":3,"endSec":5,"trackIds":["track-a"],"zoom":2.5}],
+  "chords":[{"startSec":3,"endSec":5,"label":"User-authored chord label"}]
+}
+```
+
+- Focus dims non-focused tracks; when narration is enabled, an active cue's optional `focusTracks` array explicitly selects track IDs. Otherwise literal track-name mentions in cue text are used; if no match is found, the configured focus remains.
+- Unison triggers a brief pulse from coincident past onsets across at least `minTracks` distinct tracks within `windowSec`. Set `matchPitch` to additionally require the same MIDI pitch.
+- Velocity brightness and transient hit particles use existing MIDI velocity values. Particles are deterministic for seeking and parallel renders.
+- Shots can temporarily restrict the roll to specified track IDs and zoom around the judge line (1 to 8). If no valid shot track is selected, the normal track selection is retained. Empty-lane behavior continues to follow `rules`; neighboring lanes expand when a lane fades out.
+- Chord labels are user-supplied annotations in a dedicated row, not inferred or edited by the renderer.
+- Shot and chord overlaps are reported as warnings; the first active cue in list order wins. No effect changes notes or audio.
 
 ## Output and audio
 
@@ -275,14 +301,34 @@ Timeline: `coverSeconds` + content duration (= last bar end; `max(last note, las
 | `codec` | `"h264"` | `h264` \| `h265` \| `vp8` \| `vp9` \| `av1`. |
 | `crf` | `null` → 28 for preview | Preview H.264 quality (0–51). Final must have `crf: null` (hard-CBR only); a number with `profile:"final"` is a validation error. |
 | `bitrate` | `null` → `"48M"` for final | Preview: optional `videoBitrate`, e.g. `"4M"`. Final: target 48M by default; accepted **40M–60M**; delivered as hard-CBR (`minrate=maxrate=bufsize=target`, x264 `filler=1`), measured around 90% of target. |
-| `audio` | `null` | `null` \| path string (via spec-level `audio`/`song.audio`) \| `{path, offsetSec?, gainDb?, bitrate?, loop?}`. |
+| `audio` | `null` | `null` \| path string (via spec-level `audio`/`song.audio`) \| `{path, offsetSec?, gainDb?, bitrate?, loop?, anchors?}`. |
 | `includeAudio` | true | If false, the video stays silent even when audio is configured. |
 | `stillAtSec` | `null` → 0 | Default time for `render_still` when `atSec` is not given. |
 | `jpegQuality` | 90 | Used only for JPEG output / Remotion's internal frames. |
 
-Video is always rendered **silent first** (H.264, `yuv420p`); when audio is configured and `includeAudio` is true, ffmpeg muxes it (`-c:v copy -c:a aac -ar 48000 -movflags +faststart`, `-ss` offset via `offsetSec`, `-af volume=<gainDb>dB`, optional `-stream_loop -1`). Only `.mp4`, `.m4v`, `.mov` outputs support audio muxing (`AUDIO_CONTAINER_UNSUPPORTED` otherwise); missing ffmpeg yields `FFMPEG_NOT_FOUND`. `render_cover` and `render_still` never mux audio. The demo does not include audio, so the demo MP4 is silent (`hasAudio:false`); muxing code exists but is not exercised by the shipped demo.
+Video is always rendered **silent first**. If audio is configured, FFmpeg muxes a local audio source without re-encoding the video, encoding audio as AAC at 48 kHz. Only `.mp4`, `.m4v`, `.mov` outputs support audio muxing (`AUDIO_CONTAINER_UNSUPPORTED` otherwise); missing FFmpeg yields `FFMPEG_NOT_FOUND`. Neither `render_cover` nor `render_still` muxes audio. The shipped demo has no audio and remains silent (`hasAudio:false`).
 
-Audio path precedence: tool argument `song.audio` → `spec.audio` → `song.audio` → `output.audio`; a string path is normalized to `{path}`. Relative audio paths resolve against the spec directory (or cwd).
+Audio precedence (highest first): `spec.output.audio`, `spec.audio`, detached `song.audio`, embedded `spec.song.audio`. A path string is normalized to `{path}`. `output.includeAudio:false` disables every source. Relative audio paths resolve against the spec directory, otherwise `project.assetBaseDir`, otherwise cwd.
+
+`offsetSec` is a delay on the global video clock: a positive value of 3 starts source time zero at video time 3; a negative offset starts partway into the source. Optional `anchors` are pairs of video and source seconds:
+
+```json
+{"path":"local-audio.wav","offsetSec":0,"anchors":[
+  {"videoSec":10,"audioSec":9.8},
+  {"videoSec":30,"audioSec":29.7}
+]}
+```
+
+Each coordinate must be finite, non-negative, and strictly increasing in its own sequence.
+Between anchors, source time is linearly interpolated; outside the anchors it continues at normal
+speed. `offsetSec` delays the entire anchor mapping. FFmpeg time-stretches each mapped interval
+with chained tempo filters and exact 48 kHz sample lengths. Silence fills time before source zero
+and after the actual recording; looping happens only when `loop:true` is explicitly set.
+
+A render's `frameRange` is inclusive and preserves the absolute composition clock: for example
+`[300,329]` at 30 fps is global time 10–11 seconds (one second of output).
+Its audio begins at the mapped source time for global time 10, not at source time zero.
+The same anchor mapping is used by Studio and full/partial exports.
 
 ### Delivery gate: preview → acceptance → final 4K
 

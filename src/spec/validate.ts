@@ -2,6 +2,7 @@ import Ajv2020Import from "ajv/dist/2020.js";
 import { loadSchema } from "../schemas.js";
 import { errorMessage, KitError } from "../errors.js";
 import { SPEC_VERSION } from "../version.js";
+import { audioConfig, anchorError } from "./audio-sync.js";
 import {
   FINAL_FPS,
   FINAL_IDEAL_MAX_BPS,
@@ -311,10 +312,35 @@ export function validateSpecObject(raw: unknown): SpecValidation {
       }
     }
   }
-  if (out && typeof out === "object" && out.includeAudio !== false) {
-    const hasAudio = out.audio || spec.audio || spec.song?.audio;
-    if (!hasAudio) {
+  for (const [path, source] of [["/output/audio", out?.audio], ["/audio", spec.audio], ["/song/audio", spec.song?.audio]] as const) {
+    if (source == null) continue;
+    const name = typeof source === "string" ? source : source?.path;
+    if (typeof name === "string" && !name.trim()) issues.push({ path, message: "Audio path must not be blank.", keyword: "audio", severity: "error" });
+    const message = anchorError(source?.anchors);
+    if (message) issues.push({ path: path + "/anchors", message, keyword: "audio", severity: "error" });
+  }
+  if (out?.includeAudio !== false) {
+    if (!audioConfig(spec)) {
       issues.push({ path: "/output", message: "no audio configured (output.audio, spec.audio or song.audio); video will be silent", keyword: "audio", severity: "warning" });
+    }
+  }
+
+  // Schedules are stored in editorial order. Overlaps use the first matching interval.
+  for (const group of ["shots", "chords"] as const) {
+    const items = spec.effects?.[group];
+    if (!Array.isArray(items)) continue;
+    const spans: Array<{ start: number; end: number; i: number }> = [];
+    items.forEach((item, i) => {
+      if (!Number.isFinite(item?.startSec) || !Number.isFinite(item?.endSec)) return;
+      const at = `/effects/${group}/${i}`;
+      if (item.endSec <= item.startSec) {
+        issues.push({ path: at + "/endSec", message: "endSec must be greater than startSec", keyword: "effects", severity: "error" });
+      } else spans.push({ start: item.startSec, end: item.endSec, i });
+    });
+    let until = -Infinity;
+    for (const s of spans.sort((a, b) => a.start - b.start)) {
+      if (s.start < until) issues.push({ path: `/effects/${group}/${s.i}`, message: "Overlapping intervals. The first matching entry in the array wins.", keyword: "effects", severity: "warning" });
+      until = Math.max(until, s.end);
     }
   }
 

@@ -366,6 +366,7 @@ export function defaultSpec(): ResolvedSpec {
     motion: structuredClone(DEFAULT_MOTION),
     output: structuredClone(DEFAULT_OUTPUT),
     narration: structuredClone(DEFAULT_NARRATION),
+    effects: {},
     audio: null,
     song: null,
   };
@@ -1189,6 +1190,12 @@ export function rollStyles(spec: ResolvedSpec): Record<string, CSSProperties> {
       lineHeight: 1,
     },
     notes: { position: "absolute", inset: 0, zIndex: 3, pointerEvents: "none" },
+    chordRow: { position: "relative", display: "flex", alignItems: "center", gap: 18, minWidth: 0, color: th.colors.rollText },
+    chordLabel: { fontFamily: fontFamily(th, "sans"), color: th.colors.playhead, fontWeight: 700,
+      fontSize: 22, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "72%" },
+    chordTrack: { position: "relative", height: 3, flex: 1, backgroundColor: th.colors.rollGrid },
+    chordPlayed: { height: "100%", backgroundColor: th.colors.playhead },
+    particle: { position: "absolute", backgroundColor: th.colors.particles, zIndex: 4, pointerEvents: "none" },
     note: {
       position: "absolute",
       borderRadius: th.radii.note,

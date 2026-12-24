@@ -13,6 +13,8 @@ export { PROJECT_ROOT, SCHEMAS_DIR, EXAMPLES_DIR } from "./paths.js";
 export { loadSchema, type SchemaName } from "./schemas.js";
 
 export { resolveSpec } from "./spec/resolve.js";
+export { audioTimeAt, audioRateAt, audioConfig, anchorError } from "./spec/audio-sync.js";
+export { getSongSummary, getSongRange, patchSpec, renderContactSheet, type SongSource, type RangeArgs, type PatchArgs, type ContactSheetArgs } from "./tools/index.js";
 export { defaultSpec, DEFAULT_THEME, DEFAULT_LAYOUT, DEFAULT_RULES, DEFAULT_MOTION, DEFAULT_OUTPUT, DEFAULT_PROJECT, DEFAULT_BLOCKS } from "./spec/defaults.js";
 export { validateSpecObject, validateAgainstSchema, validateToolArgs, checkSchemaObject, assertSchemaIsValid, formatIssues, type SpecIssue, type SpecValidation } from "./spec/validate.js";
 export * from "./spec/types.js";

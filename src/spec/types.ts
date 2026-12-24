@@ -58,6 +58,8 @@ export interface LayoutSpec {
 
 export interface RulesSpec {
   emptyTrackHideSec: number;
+  /** Start opening a silent lane this long before its next note. */
+  emptyTrackLeadSec?: number;
   hideEmptyTracks: boolean;
   barsPerScreen: number;
   labelStrategy: "sparse" | "top" | "all" | "none";
@@ -88,9 +90,15 @@ export interface MotionSpec {
   [key: string]: any;
 }
 
+export interface AudioAnchor {
+  videoSec: number;
+  audioSec: number;
+}
+
 export interface AudioOutSpec {
   path: string;
   offsetSec?: number;
+  anchors?: AudioAnchor[];
   gainDb?: number;
   bitrate?: string;
   loop?: boolean;
@@ -197,6 +205,7 @@ export interface ResolvedSpec {
   blocks: BlocksSpec;
   /** Optional narration overlay. Cue times are GLOBAL seconds (0 = first frame, including cover/intro). */
   narration?: NarrationSpec;
+  effects?: VideoEffects;
   rules: RulesSpec;
   motion: MotionSpec;
   output: OutputSpec;
@@ -212,7 +221,30 @@ export interface NarrationCue {
   endSec: number;
   text: string;
   speaker?: string;
+  focusTracks?: string[];
   [key: string]: any;
+}
+
+/** All intervals use global composition seconds, inclusive start and exclusive end. */
+export interface ShotCue {
+  startSec: number;
+  endSec: number;
+  trackIds?: string[];
+  zoom?: number;
+}
+
+export interface ChordCue {
+  startSec: number;
+  endSec: number;
+  label: string;
+}
+
+export interface VideoEffects {
+  focus?: { trackIds?: string[]; followNarration?: boolean; dim?: number };
+  unison?: { enabled?: boolean; minTracks?: number; windowSec?: number; matchPitch?: boolean };
+  velocity?: { brightness?: boolean; particles?: boolean };
+  shots?: ShotCue[];
+  chords?: ChordCue[];
 }
 
 export interface NarrationSpec {
@@ -258,6 +290,10 @@ export const TOOL_NAMES = [
   "render_still",
   "render_video",
   "inspect_frame",
+  "get_song_summary",
+  "get_song_range",
+  "patch_spec",
+  "render_contact_sheet",
 ] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];

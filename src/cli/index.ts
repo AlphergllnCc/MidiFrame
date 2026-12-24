@@ -83,8 +83,9 @@ async function buildArgs(tool: string, rest: string[]): Promise<Record<string, u
       else {
         const next = rest[i + 1];
         if (next === undefined) throw new CliUsageError(`Flag --${rawKey} needs a value.`);
-        value = next.startsWith("--") && !/^--\d/.test(next) ? true : coerce(next);
-        if (value !== true) i += 1;
+        const implicit = next.startsWith("--") && !/^--\d/.test(next);
+        value = implicit ? true : coerce(next);
+        if (!implicit) i += 1;
       }
       const key = camel(rawKey);
       if (key === "json") {
@@ -150,7 +151,7 @@ async function buildArgs(tool: string, rest: string[]): Promise<Record<string, u
   }
 
   // Convenience mappings (still pure machine transport; the schemas remain the source of truth).
-  const specLike = ["validate_spec", "resolve_spec", "render_cover", "render_still", "render_video"];
+  const specLike = ["validate_spec", "resolve_spec", "render_cover", "render_still", "render_video", "render_contact_sheet", "patch_spec"];
   if (flags.spec !== undefined && specLike.includes(tool)) {
     if (typeof flags.spec === "object" && flags.spec !== null) {
       flags.spec = flags.spec;
@@ -165,14 +166,10 @@ async function buildArgs(tool: string, rest: string[]): Promise<Record<string, u
       delete flags.spec;
     }
   }
-  if (typeof flags.song === "string" && ["render_still", "render_video", "render_cover"].includes(tool)) {
-    const abs = path.resolve(process.cwd(), flags.song);
-    if (!fs.existsSync(abs)) throw new CliUsageError(`Song file not found: ${abs}`);
-    try {
-      flags.song = JSON.parse(fs.readFileSync(abs, "utf8").replace(/^\uFEFF/, ""));
-    } catch (err) {
-      throw new CliUsageError(`Song file is not valid JSON: ${(err as Error).message}`);
-    }
+  if (typeof flags.song === "string" && ["render_still", "render_video", "render_cover", "render_contact_sheet", "get_song_summary", "get_song_range"].includes(tool)) {
+    if (flags.songPath !== undefined) throw new CliUsageError("Pass either --song or --song-path.");
+    flags.songPath = flags.song;
+    delete flags.song;
   }
   return { ...base, ...flags };
 }

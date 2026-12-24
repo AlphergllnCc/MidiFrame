@@ -76,8 +76,10 @@ The panel edits `spec.narration.cues` on the **global finished-film timeline**
 (0 = first frame, cover offset included). Both export buttons are in the panel:
 `导出解说词 JSON` (cues only, `format: "midi-breakdown-narration"`, time base
 `global-sec`) and the topbar `导出 Spec JSON`, which always contains `narration`.
-Import accepts the cues file, `{cues:[…]}`, or a full spec. Drafts live in React
-state only; export the spec to persist them.
+Import accepts the cues file, `{cues:[…]}`, or a full spec. The browser stores
+local drafts and version snapshots; export a project ZIP for portable backup.
+See [the editor guide](../docs/EDITOR.md) for audio, waveform, anchors, project
+assets and recovery.
 
 The same JSON renders through the normal tools: `render_still` / `render_video`
 with that spec include the on-screen narration; with no cue covering the frame
@@ -89,7 +91,8 @@ the output is unchanged. See `../skills/narration-editor/SKILL.md`.
   markup. `NarrationPanel`, `schema-form`, `brand` and `tokens.css` are split
   out, but a full component-by-component decomposition of the shell is still
   open.
-- No undo/redo; cues are edited directly in spec state.
 - The timeline is one track (first matching cue wins on overlap; overlaps are
   shown as warnings).
-- Browser preview uses the preview composition/song; audio is not played.
+- Preview audio depends on browser codec and playback-rate support; FFmpeg
+  applies the final render mapping. Browser draft storage is not a substitute
+  for exporting a project ZIP.

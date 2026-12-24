@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import type { FrameBlockProps, NoteData } from "../../spec/types.js";
 import { rollStyles } from "../../spec/defaults.js";
-import { computeLanes, pageAt, pitchModel, rollPageGeometry } from "../timeline.js";
+import { computeLanes, pageAt, pitchModel } from "../timeline.js";
+import { burstLifetime, effectsAt, hitParticles, noteBrightness, rollViewport, unisonAt } from "../effects.js";
 import { drumLabel, midiToName } from "../../midi/gm.js";
 import { str, style, textColorOn, trackColor } from "./shared.js";
 
@@ -14,12 +15,16 @@ interface NoteLabel {
 
 /** 3-bar scrolling score with a fixed-x playhead, per-track pitch axes and smart note labels. */
 export const MidiRollBlock: React.FC<FrameBlockProps> = (props) => {
-  const { spec, song, blockProps: p = {}, blockStyle, contentTimeSec, output } = props;
+  const { spec, song, blockProps: p = {}, blockStyle, contentTimeSec, timeSec, output } = props;
   const copy = (project(props) ?? {}) as Record<string, any>;
   const l = rollStyles(spec);
   const rules = spec.rules;
   const pageInfo = pageAt(spec, song, contentTimeSec);
-  const lanes = computeLanes(spec, song, contentTimeSec);
+  const { shot, chord, focused, dim, zoom } = effectsAt(spec, song?.tracks ?? [], timeSec);
+  const chordHeight = spec.effects?.chords?.length ? 34 : 0;
+  const reserve = chordHeight ? chordHeight + spec.layout.rowHeight.laneGap : 0;
+  const lanes = computeLanes(spec, song, contentTimeSec, shot?.trackIds, reserve);
+  const window = rollViewport(spec, pageInfo, contentTimeSec, zoom);
   const visible = lanes.filter((lane) => lane.visible && lane.height > 0.5);
   const emptyText = p.emptyText != null ? str(p.emptyText) : str(copy.emptyRoll);
   const showTrackInfo = p.showTrackInfo !== false;
@@ -29,7 +34,7 @@ export const MidiRollBlock: React.FC<FrameBlockProps> = (props) => {
   const showNotes = p.showNotes !== false;
   const emptyStyle = style(l.empty, p.emptyStyle);
 
-  if (!song || !pageInfo.current || visible.length === 0) {
+  if (!song || !window || (!visible.length && !chord)) {
     if (emptyText) output.texts.push(emptyText);
     return (
       <div data-block="midiRoll" style={style(l.root, blockStyle)}>
@@ -40,15 +45,11 @@ export const MidiRollBlock: React.FC<FrameBlockProps> = (props) => {
     );
   }
 
-  const page = pageInfo.current;
-  const geom = rollPageGeometry(spec, page);
-  const pxPerSec = geom.pxPerSec;
-  const phX = Math.max(0, Math.min(geom.noteWidth, Number(rules.playheadX) || 0));
+  const { geom, pxPerSec, playhead, t0, t1, xOf } = window;
   const phWidth = Math.max(1, Number(rules.playheadWidth) || 2);
-  const leadSec = phX / pxPerSec;
-  const t0 = contentTimeSec - leadSec;
-  const t1 = t0 + geom.pageDuration;
-  const xOf = (t: number) => geom.noteLeft + (t - t0) * pxPerSec;
+  const strong = unisonAt(song.notes, contentTimeSec, spec.effects?.unison);
+  const velocity = spec.effects?.velocity;
+  const inFocus = visible.some(lane => focused.has(lane.track.id));
   const noteRight = geom.noteLeft + geom.noteWidth;
   const barNumberSize = Number(spec.layout.page.barNumberHeight) || 26;
   const noteHeight = Math.max(4, Math.min(40, Number(spec.layout.page.noteHeight) || 16));
@@ -56,7 +57,6 @@ export const MidiRollBlock: React.FC<FrameBlockProps> = (props) => {
   const minGap = Math.max(0, Number(p.noteNameMinGapPx ?? rules.noteNameMinGapPx) || 0);
   const minDur = Math.max(0, Number(p.noteNameMinDurSec ?? rules.noteNameMinDurSec) || 0);
   const maxLabels = Number.isFinite(Number(p.maxNoteLabels)) ? Math.max(0, Number(p.maxNoteLabels)) : 0;
-  const fade = 0.4 + 0.6 * (Number(pageInfo.progress) || 1);
 
   const bars = song.bars ?? [];
   const windowBars = bars.filter((b) => b.endSec > t0 && b.startSec < t1);
@@ -91,6 +91,8 @@ export const MidiRollBlock: React.FC<FrameBlockProps> = (props) => {
 
   const laneEls = visible.map((laneEntry) => {
     const { track, notes, height } = laneEntry;
+    const strength = strong.get(track.id) ?? 0;
+    const laneOpacity = inFocus && !focused.has(track.id) ? dim : 1;
     const color = trackColor(spec.theme, track);
     const labelColor = textColorOn(color, spec.theme);
     const tickLabel = (_t: typeof track, n: { midi: number }) => (track.isDrum ? drumLabel(n.midi) : midiToName(n.midi));
@@ -109,11 +111,26 @@ export const MidiRollBlock: React.FC<FrameBlockProps> = (props) => {
         noteEls.push(
           <div
             key={`${track.id}-${n.midi}-${n.time}`}
-            style={{ ...l.note, left: x - geom.noteLeft, top, width, height: noteHeight, backgroundColor: color }}
+            style={{ ...l.note, left: x - geom.noteLeft, top, width, height: noteHeight, backgroundColor: color,
+              ...(velocity?.brightness ? { filter: `brightness(${noteBrightness(n)})` } : {}) }}
           />,
         );
         if (strategy !== "none" && width >= 12 + label.length * 6.2 && x >= geom.noteLeft + 2 && x <= noteRight - 20) {
           candidates.push({ note: n, x, width, label });
+        }
+      }
+    }
+
+    if (showNotes && velocity?.particles) {
+      const hits = notes.filter(n => n.time <= contentTimeSec && n.time > contentTimeSec - burstLifetime);
+      for (const [hit, n] of hits.entries()) {
+        const y = pm.yFor(n.midi);
+        const burst = hitParticles(n, contentTimeSec, spec.motion.particles?.seed ?? 7);
+        for (const [i, dot] of burst.entries()) {
+          noteEls.push(<i key={`burst-${hit}-${i}`} aria-hidden="true" style={{
+            ...l.particle, left: playhead - geom.noteLeft + dot.x, top: y + dot.y, width: dot.width,
+            height: 2, opacity: dot.opacity,
+          }} />);
         }
       }
     }
@@ -174,7 +191,9 @@ export const MidiRollBlock: React.FC<FrameBlockProps> = (props) => {
       ));
 
     return (
-      <div key={track.id} style={{ ...l.lane, height, flex: "0 0 auto" }}>
+      <div key={track.id} data-track-id={track.id} data-focused={focused.has(track.id) || undefined}
+        data-unison={strength > 0 || undefined}
+        style={{ ...l.lane, height, flex: "0 0 auto", opacity: laneOpacity * laneEntry.weight }}>
         <div style={l.label}>
           <div style={{ ...l.colorBar, backgroundColor: color }} />
           {showTrackInfo ? (
@@ -192,7 +211,11 @@ export const MidiRollBlock: React.FC<FrameBlockProps> = (props) => {
           </div>
           <div style={{ ...l.axis, display: "block" }}>{axisEls}</div>
           <div style={{ ...l.notes, left: geom.noteLeft, overflow: "hidden" }}>{noteEls}</div>
-          <div style={{ ...l.playhead, left: phX - phWidth / 2, width: phWidth }} />
+          <div data-playhead style={{ ...l.playhead, left: playhead - phWidth / 2, width: phWidth }} />
+          {strength > 0 ? <div aria-hidden="true" style={{
+            ...l.playhead, left: playhead - 5, width: 10, opacity: strength * 0.7,
+            backgroundColor: spec.theme.colors.particles,
+          }} /> : null}
         </div>
       </div>
     );
@@ -200,11 +223,22 @@ export const MidiRollBlock: React.FC<FrameBlockProps> = (props) => {
 
   // Track names are content, not decoration: surface them for inspect_frame.
   output.texts.push(...visible.map((v) => str(v.track.name)));
+  if (chord) output.texts.push(chord.label);
 
   return (
     <div data-block="midiRoll" style={style(l.root, blockStyle)}>
       <div style={l.viewport}>
-        <div style={{ ...l.page, opacity: fade }}>
+        <div style={l.page} data-zoom={zoom}>
+          {chordHeight > 0 && (
+            <div data-chord-layer style={{ ...l.chordRow, height: chordHeight, flex: "0 0 auto" }}>
+              {chord ? <>
+                <span style={l.chordLabel}>{chord.label}</span>
+                <div style={l.chordTrack}><div style={{
+                  ...l.chordPlayed, width: `${100 * Math.max(0, Math.min(1, (timeSec - chord.startSec) / (chord.endSec - chord.startSec)))}%`,
+                }} /></div>
+              </> : null}
+            </div>
+          )}
           <div style={l.lanes}>{laneEls}</div>
         </div>
       </div>

@@ -10,6 +10,10 @@
     "validate_spec": { "$ref": "#/$defs/validate_spec" },
     "resolve_spec": { "$ref": "#/$defs/resolve_spec" },
     "parse_midi": { "$ref": "#/$defs/parse_midi" },
+    "get_song_summary": { "$ref": "#/$defs/get_song_summary" },
+    "get_song_range": { "$ref": "#/$defs/get_song_range" },
+    "patch_spec": { "$ref": "#/$defs/patch_spec" },
+    "render_contact_sheet": { "$ref": "#/$defs/render_contact_sheet" },
     "render_cover": { "$ref": "#/$defs/render_cover" },
     "render_still": { "$ref": "#/$defs/render_still" },
     "render_video": { "$ref": "#/$defs/render_video" },
@@ -26,7 +30,7 @@
       "type": "object",
       "properties": {
         "name": { "enum": ["spec", "input", "output", "all"], "default": "all", "description": "Which schema to return. 'all' returns spec + input + output in one object." },
-        "tool": { "enum": ["describe_capabilities", "get_schema", "validate_spec", "resolve_spec", "parse_midi", "render_cover", "render_still", "render_video", "inspect_frame"], "description": "For name='input': return just this tool's argument schema instead of the registry." }
+        "tool": { "enum": ["describe_capabilities", "get_schema", "validate_spec", "resolve_spec", "parse_midi", "render_cover", "render_still", "render_video", "inspect_frame", "get_song_summary", "get_song_range", "patch_spec", "render_contact_sheet"], "description": "For name='input': return just this tool's argument schema instead of the registry." }
       },
       "additionalProperties": false
     },
@@ -57,9 +61,67 @@
           "oneOf": [{ "type": "string" }, { "type": "object" }],
           "description": "Optional meta.json path or inline object: title, artist, album, audio, lyrics[], sections[], tempo, timeSignature, offsetSec."
         },
+        "summaryOnly": { "type": "boolean", "default": false, "description": "Return a compact summary instead of song and midi. Persist full SongData to out or a unique scratch path; reuse songPath in subsequent tools." },
         "out": { "type": "string", "description": "Optional path to write the normalized SongData JSON." }
       },
       "anyOf": [{ "required": ["midi"] }, { "required": ["midiBase64"] }],
+      "additionalProperties": false
+    },
+    "get_song_summary": {
+      "type": "object",
+      "properties": {
+        "songPath": { "type": "string", "minLength": 1, "description": "Normalized SongData JSON path relative to cwd." },
+        "song": { "type": "object" }
+      },
+      "oneOf": [{ "required": ["song"] }, { "required": ["songPath"] }],
+      "additionalProperties": false
+    },
+    "get_song_range": {
+      "type": "object",
+      "properties": {
+        "songPath": { "type": "string", "minLength": 1 },
+        "song": { "type": "object" },
+        "startSec": { "type": "number", "minimum": 0, "description": "Inclusive song time in seconds, excluding the cover." },
+        "endSec": { "type": "number", "exclusiveMinimum": 0, "description": "Exclusive song time." },
+        "startBar": { "type": "integer", "minimum": 1, "description": "First bar number (one-based)." },
+        "endBar": { "type": "integer", "minimum": 1, "description": "Last bar number (inclusive)." },
+        "trackIds": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "minItems": 1 },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 500, "default": 100 },
+        "offset": { "type": "integer", "minimum": 0, "default": 0 }
+      },
+      "allOf": [
+        { "oneOf": [{ "required": ["song"] }, { "required": ["songPath"] }] },
+        { "oneOf": [{ "required": ["startSec", "endSec"] }, { "required": ["startBar", "endBar"] }] }
+      ],
+      "additionalProperties": false
+    },
+    "patch_spec": {
+      "type": "object",
+      "properties": {
+        "spec": { "type": "object" },
+        "specPath": { "type": "string", "minLength": 1 },
+        "patch": { "type": "object", "description": "Deep merge over the raw spec. Arrays replace and null is retained. Never supply unrequested narration edits." },
+        "out": { "type": "string", "minLength": 1, "description": "Optional NEW .json file. Existing files are never overwritten." }
+      },
+      "required": ["patch"],
+      "anyOf": [{ "required": ["spec"] }, { "required": ["specPath"] }],
+      "additionalProperties": false
+    },
+    "render_contact_sheet": {
+      "type": "object",
+      "properties": {
+        "spec": { "type": "object", "description": "Preview spec only." },
+        "specPath": { "type": "string", "minLength": 1 },
+        "song": { "type": "object" },
+        "songPath": { "type": "string", "minLength": 1 },
+        "entry": { "type": "string" },
+        "timesSec": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "number", "minimum": 0 }, "description": "Global film seconds including the cover. Defaults to four samples across the film." },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "tileWidth": { "type": "integer", "minimum": 192, "maximum": 960, "default": 480 },
+        "out": { "type": "string", "minLength": 1, "description": "PNG contact sheet path relative to cwd." }
+      },
+      "required": ["out"],
+      "anyOf": [{ "required": ["spec"] }, { "required": ["specPath"] }],
       "additionalProperties": false
     },
     "render_cover": {
@@ -68,6 +130,7 @@
         "spec": { "type": "object", "description": "Inline spec (partial; merged over defaults)." },
         "specPath": { "type": "string", "description": "Spec file path. Relative assets resolve from its directory (or project.assetBaseDir)." },
         "song": { "type": "object", "description": "Optional SongData override. If omitted, spec.song is used; cover can render without a song." },
+        "songPath": { "type": "string", "minLength": 1, "description": "Alternative to song: path to normalized SongData." },
         "out": { "type": "string", "description": "Output image path (PNG, JPEG or WebP by extension). Relative to cwd." },
         "entry": { "type": "string", "description": "Advanced: custom Remotion entry module that registers extra blocks and imports the kit Root. Defaults to the built-in dist/render/Root.js." }
       },
@@ -81,6 +144,7 @@
         "spec": { "type": "object" },
         "specPath": { "type": "string" },
         "song": { "type": "object", "description": "Optional SongData override. If omitted, spec.song is required." },
+        "songPath": { "type": "string", "minLength": 1, "description": "Alternative to song: path to normalized SongData." },
         "out": { "type": "string", "description": "Output image path (PNG, JPEG or WebP by extension). Relative to cwd." },
         "atSec": { "type": "number", "minimum": 0, "description": "Timeline second to capture. Defaults to output.stillAtSec, else a point inside the MIDI content." },
         "frame": { "type": "integer", "minimum": 0, "description": "Exact 0-based frame index; overrides atSec." },
@@ -96,6 +160,7 @@
         "spec": { "type": "object" },
         "specPath": { "type": "string" },
         "song": { "type": "object", "description": "Optional SongData override. If omitted, spec.song is required." },
+        "songPath": { "type": "string", "minLength": 1, "description": "Alternative to song: path to normalized SongData." },
         "out": { "type": "string", "description": "Output video path (MP4 strongly recommended). Relative to cwd." },
         "frameRange": {
           "type": "array",

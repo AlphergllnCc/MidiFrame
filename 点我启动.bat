@@ -18,13 +18,20 @@ if errorlevel 1 goto :no_node
 where npm >nul 2>nul
 if errorlevel 1 goto :no_node
 
-if not exist "node_modules\" (
+node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 20 ? 0 : 1)"
+if errorlevel 1 goto :no_node
+
+if not exist "dist\ui\server.js" goto :no_dist
+if not exist "dist\studio\index.html" goto :no_dist
+node scripts\doctor.mjs --deps-only
+if errorlevel 1 (
   type "prompts\first-run.txt"
   call npm install --omit=dev --no-audit --no-fund
   if errorlevel 1 goto :install_failed
 )
 
-if not exist "dist\ui\server.js" goto :no_dist
+node scripts\doctor.mjs
+if errorlevel 1 goto :server_failed
 
 echo [MidiFrame] Starting Spec Studio: http://127.0.0.1:%PORT%/
 echo [MidiFrame] Keep this window open; press Ctrl+C to stop.

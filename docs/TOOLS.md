@@ -1,6 +1,6 @@
 # Tools reference
 
-Nine tools, one implementation. MCP, CLI, TypeScript API and the demo scripts all call `dispatchTool(name, args, { cwd })` in [`src/tools/index.ts`](../src/tools/index.ts).
+Thirteen tools, one implementation. MCP, CLI, TypeScript API and the demo scripts all call `dispatchTool(name, args, { cwd })` in [`src/tools/index.ts`](../src/tools/index.ts).
 
 - Tool **arguments** are validated against `schemas/tool-input.schema.json#/$defs/<tool>`.
 - Tool **results** are validated against `schemas/tool-output.schema.json` (the JSON Schema form of the envelope below).
@@ -52,7 +52,11 @@ On failure, `artifacts`/`metrics` may still be present (e.g. render logs), `mess
 | [`get_schema`](#get_schema) | — | no | fetch spec / input / output JSON Schema |
 | [`validate_spec`](#validate_spec) | `spec` or `specPath` | no | JSON-Schema errors + semantic warnings |
 | [`resolve_spec`](#resolve_spec) | `spec` or `specPath` | no | deep-merged effective spec |
-| [`parse_midi`](#parse_midi) | `midi` or `midiBase64` | optional `out` | MIDI + meta → normalized `SongData` |
+| [`parse_midi`](#parse_midi) | `midi` or `midiBase64` | optional `out` (scratch automatically when summaryOnly) | MIDI + meta → normalized `SongData` |
+| [`get_song_summary`](#get_song_summary) | `songPath` or `song` | no | compact track/section overview |
+| [`get_song_range`](#get_song_range) | song source + time or bar range | no | bounded note detail |
+| [`patch_spec`](#patch_spec) | spec source + `patch` | optional new JSON | safe incremental edits |
+| [`render_contact_sheet`](#render_contact_sheet) | spec + song + `out` | PNG | compare sampled frames |
 | [`render_cover`](#render_cover) | `out` | PNG/JPEG | cover only (no song needed) |
 | [`render_still`](#render_still) | `out` | PNG/JPEG | video frame at `atSec` / `frame` |
 | [`render_video`](#render_video) | `out` | MP4/WebM/MKV | full timeline; silent by default, optional AAC mux |
@@ -119,6 +123,7 @@ node dist/cli/index.js resolve_spec --spec examples/demo/spec.json
 | `midiBase64` | string | Base64 MIDI bytes (alternative to `midi`; exactly one of the two). |
 | `meta` | string \| object | Optional `meta.json` path or inline `{title, artist, album, audio, sections, lyrics}`. |
 | `out` | string | Optional path to write normalized `SongData` JSON. |
+| `summaryOnly` | boolean | Default false. True returns compact summary and songPath; with no out it saves to a unique out/tmp/parse-* folder. |
 
 Uses `@tonejs/midi` for parsing (no hand-written MIDI parser). Handles tempo events and `set_tempo` (BPM, tick → seconds), `time_signature` (per-bar meter), track names, MIDI markers, GM drum channel 9 (`isDrum`), note start/duration/velocity, and raw instruments. Returns `song` (`SongData`), `midi` summary (`{path?, bytes, sha256, ppq, rawTrackCount, keptTrackCount, noteCount, barCount, sectionCount, lyricCount, markerCount, tempos, timeSignatures, markers}`), artifacts (`out` when written), `metrics:{tracks, notes, bars, sections, durationSec, tempoEvents}`, `warnings`, `logs`.
 
@@ -136,6 +141,38 @@ node dist/cli/index.js parse_midi --midi examples/demo/demo-music.mid --meta exa
 
 Demo facts: 5 tracks, 271 notes, 8 bars, 104 BPM, 4/4, 18.4615 s of content; 2 sections `A · OPEN` (bars 0–3) and `B · LIFT` (bars 4–7); 4 timed lyric lines. `sections`/`lyrics` come from `examples/demo/meta.json`.
 
+Use `summaryOnly:true` for agent calls. Unlike the legacy default, it omits both the full `song` and raw `midi` payload; warnings, metrics, artifacts and `songPath` are still returned. The saved JSON is the full normalized song; reuse its path rather than feeding the complete data back into context.
+
+```bash
+node dist/cli/index.js parse_midi --midi examples/demo/demo-music.mid --summary-only true --out out/song.json
+node dist/cli/index.js get_song_summary --song-path out/song.json
+node dist/cli/index.js get_song_range --song-path out/song.json --json '{"startBar":1,"endBar":2,"limit":100}'
+```
+
+## get_song_summary
+
+Exactly one of `songPath` (recommended) or inline `song`. Returns counts, duration, track IDs/instruments/note counts/pitch bounds/time bounds, meter counts, title/artist and up to 64 section spans (with truncation flag). No full note arrays.
+
+## get_song_range
+
+Exactly one song source, then either `startSec,endSec` (content seconds, half-open) or `startBar,endBar` (1-based, both inclusive). Sustained notes overlapping the range are included. Optional `trackIds`, `limit` (default 100, max 500), `offset` (default 0). `range.nextOffset` is null when exhausted. Bars, sections and lyrics each have a 128-item cap; narrow the range if warned.
+
+## patch_spec
+
+Pass `spec` or `specPath`, a partial object `patch`, and optionally a new `out` JSON path. Returns validated raw spec, issues and warnings. Deep-merges objects, replaces arrays, keeps null/false values, and rejects unsafe object keys. An existing output is never overwritten. When patching a file with relative assets, save alongside the source spec or update asset paths explicitly.
+
+```bash
+node dist/cli/index.js patch_spec --json '{"specPath":"examples/demo/spec.json","patch":{"project":{"title":"New title"}},"out":"examples/demo/variant.json"}'
+```
+
+## render_contact_sheet
+
+Pass `specPath` or `spec`, `songPath` (or inline song or embedded spec.song), `out` (.png), optionally `timesSec` (global video seconds; max 12), `columns`, `tileWidth`, `entry`. Uses a bounded preview render, labels each actual frame/time and writes a single PNG for review. The chosen config must be preview-sized; no 4K contact sheet. Requested times must be within the video timeline; times are rounded to the nearest available frame.
+
+```bash
+node dist/cli/index.js render_contact_sheet --json '{"specPath":"examples/demo/spec.json","songPath":"examples/demo/song.json","timesSec":[0,4,12,20],"out":"out/contact.png"}'
+```
+
 ## render_cover
 
 | Arg | Type | Notes |
@@ -143,7 +180,7 @@ Demo facts: 5 tracks, 271 notes, 8 bars, 104 BPM, 4/4, 18.4615 s of content; 2 s
 | `out` | string (required) | Output path; extension `.png` / `.jpg` / `.jpeg` selects format (`OUT_EXTENSION_UNSUPPORTED` otherwise). |
 | `spec` | object | Inline spec. |
 | `specPath` | string | Spec path (one of `spec`/`specPath` required). |
-| `song` | object | Optional `SongData`: when given, cover `meta` can auto-derive `[bars, BPM, meter, tracks]`; `render_cover` does **not** require a song. |
+| `song` / `songPath` | object / string | Optional `SongData`: when given, cover `meta` can auto-derive `[bars, BPM, meter, tracks]`; `render_cover` does **not** require a song. |
 | `entry` | string | Optional Remotion entry override (for custom blocks — default is the bundled `dist/engine/index.js`). |
 
 Renders composition `MidiBreakdownCover` at frame 0 via Remotion (`bundle` → `selectComposition` → `renderStill`) with the spec's `layout.width×height` (and theme/fonts/logo/asset inlining). Returns artifact (`kind:"png"|"jpeg"`, absolute path, bytes, sha256, width, height) and `metrics:{composition:"MidiBreakdownCover", frame:0, width, height, fps, imageFormat, bytes, sha256}`. Warnings from `resolve_spec` are passed through. Missing logo/background → `ASSET_NOT_FOUND` (no silent fallback to a hard-coded image). Cover does **not** mux audio.
@@ -154,7 +191,7 @@ Renders composition `MidiBreakdownCover` at frame 0 via Remotion (`bundle` → `
 | --- | --- | --- |
 | `out` | string (required) | `.png` / `.jpg` / `.jpeg`. |
 | `spec` / `specPath` | — | Required, one of. |
-| `song` | object | `SongData`; required unless `spec.song` is embedded (`SONG_REQUIRED` otherwise). |
+| `song` / `songPath` | object / string | `SongData`; required unless `spec.song` is embedded (`SONG_REQUIRED` otherwise). |
 | `atSec` | number ≥ 0 | Whole-composition time in seconds (cover included). Defaults to `spec.output.stillAtSec` (0 if unset). Clamped to the last frame with a warning when out of range. |
 | `frame` | integer ≥ 0 | Explicit frame index; wins over `atSec` when both are given. |
 | `entry` | string | Optional custom Remotion entry. |
@@ -251,7 +288,7 @@ if (!res.ok) throw new Error(`${res.code}: ${res.message}`);
 }
 ```
 
-`initialize` returns `serverInfo.name = "midi-breakdown-kit"`, `version = "0.2.0"`, tools capability, and instructions. `tools/list` returns all nine tools with `inputSchema` and `outputSchema` (both `type:"object"`). `tools/call` returns the envelope in `structuredContent` and text; protocol details over stdio (never logs on stdout). See `scripts/mcp-smoke.mjs` for a raw JSON-RPC transcript: `initialize → notifications/initialized → tools/list → tools/call`.
+`initialize` returns `serverInfo.name = "midi-breakdown-kit"`, `version = "0.3.0"`, tools capability, and instructions. `tools/list` returns all thirteen tools with `inputSchema` and `outputSchema` (both `type:"object"`). `tools/call` returns the envelope in `structuredContent` and text; protocol details over stdio (never logs on stdout). See `scripts/mcp-smoke.mjs` for a raw JSON-RPC transcript: `initialize → notifications/initialized → tools/list → tools/call`.
 
 ## Result validation
 

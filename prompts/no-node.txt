@@ -1,5 +1,5 @@
 
-[MidiFrame] 没有找到 Node.js 或 npm。
+[MidiFrame] 未检测到 Node.js 20 以上运行环境和 npm。
 [MidiFrame] 请先安装 Node.js 20 或更高版本：https://nodejs.org/
 [MidiFrame] 安装完成后，重新双击「点我启动.bat」。
 [MidiFrame] 按任意键关闭本窗口。

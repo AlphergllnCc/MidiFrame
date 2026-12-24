@@ -10,6 +10,12 @@ import { SchemaField, clone, resolveNode, setAt } from "./schema-form.js";
 import type { Path } from "./schema-form.js";
 import NarrationPanel from "./NarrationPanel.js";
 import { STUDIO_BRAND } from "./brand.js";
+import { ProjectTools, useProject } from "./ProjectTools.js";
+import { defaultLoop } from "./projects.js";
+import type { Media as PendingUpload, Project, Source } from "./projects.js";
+import { SyncControls, nearest, snapGrid } from "./SyncControls.js";
+import { VisualAssets } from "./VisualAssets.js";
+import { effectiveRenderProfile, formatBitrate } from "../../src/spec/profiles.js";
 
 interface Preset {
   id: string;
@@ -47,11 +53,6 @@ type PreviewMode = "video" | "cover";
 type RenderKind = "cover" | "still" | "video";
 type TabId = "theme" | "layout" | "blocks" | "narration";
 
-interface AudioFileInfo {
-  name: string;
-  path: string;
-  bytes?: number;
-}
 interface RenderState {
   running: boolean;
   kind?: RenderKind;
@@ -60,14 +61,6 @@ interface RenderState {
   elapsedMs?: number;
   result?: any;
   error?: string;
-}
-interface PendingUpload {
-  midiName?: string;
-  midiBase64?: string;
-  audioName?: string;
-  audioBase64?: string;
-  metaName?: string;
-  metaText?: string;
 }
 interface ParseState {
   busy: boolean;
@@ -139,26 +132,30 @@ export default function App() {
   const initialPreset = boot.presets.find((p) => p.id === boot.defaultPreset) ?? boot.presets[0];
   const schemaRoot = boot.specSchema;
 
-  const [spec, setSpec] = useState<ResolvedSpec>(() => clone(initialPreset.spec));
-  const [presetId, setPresetId] = useState(initialPreset.id);
-  const [song, setSong] = useState<SongData | null>(() => clone(initialPreset.song));
-  const [hiddenTracks, setHiddenTracks] = useState<Set<string>>(new Set());
+  const editor=useProject({
+    source:{id:"builtin-"+boot.version,song:initialPreset.song,media:{midiName:boot.demo.midiName,midiBase64:boot.demo.midiBase64,metaName:boot.demo.metaName,metaText:JSON.stringify(boot.demo.meta)},audio:null},
+    spec:initialPreset.spec,presetId:initialPreset.id,hidden:[],loop:defaultLoop,snap:"off",
+  });
+  const {project,edit,setSpec}=editor;
+  const {spec,presetId,source,loop,snap}=project;
+  const {song,audio:audioInfo}=source;
+  const hiddenTracks=useMemo(()=>new Set(project.hidden),[project.hidden]);
   const [mode, setMode] = useState<PreviewMode>("video");
   const [tab, setTab] = useState<TabId>("theme");
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [playerReady, setPlayerReady] = useState(0);
-  const [songRev, setSongRev] = useState(0);
+  const playerKey = [mode,presetId,source.id].join(":");
 
   const playerRef = useRef<PlayerRef | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stageFit, setStageFit] = useState({ width: 760, height: 427 });
 
-  const [midiInfo, setMidiInfo] = useState<{ name: string } | null>(null);
-  const [audioInfo, setAudioInfo] = useState<AudioFileInfo | null>(null);
-  const [metaName, setMetaName] = useState<string | null>(null);
+  const midiInfo = source.media.midiName ? {name:source.media.midiName} : null;
+  const metaName = source.media.metaName;
   const [parseState, setParseState] = useState<ParseState>({ busy: false, error: null });
-  const pendingRef = useRef<PendingUpload>({});
+  const pendingRef = useRef<PendingUpload>(source.media);
+  const requestId = useRef(0);
+  useEffect(()=>{pendingRef.current=source.media;},[source]);
 
   const [validation, setValidation] = useState<{ valid: boolean; issues: any[]; errorCount?: number; warningCount?: number } | null>(null);
   const [jsonMode, setJsonMode] = useState(false);
@@ -186,6 +183,11 @@ export default function App() {
   const durationFrames = mode === "cover" ? 1 : Math.max(1, tl.totalFrames);
   const fps = tl.fps || spec.layout.fps || 30;
   const totalSec = durationFrames / fps;
+  const points=useMemo(()=>snapGrid(song,tl.contentStartSec,snap),[song,tl.contentStartSec,snap]);
+  const liveLoop = useRef(loop);
+  liveLoop.current = loop;
+  const preview = effectiveRenderProfile(spec.output.profile==="preview"?spec:{layout:spec.layout,output:{profile:"preview"}});
+  const previewEncoding=preview.videoBitrate ? formatBitrate(preview.videoBitrate) : "CRF "+preview.crf;
 
   const visibleSongRef = useRef(visibleSong);
   visibleSongRef.current = visibleSong;
@@ -228,7 +230,7 @@ export default function App() {
         /* player not ready yet */
       }
     }
-  }, [durationFrames, mode, playerReady]);
+  }, [durationFrames, playerKey]);
 
   // ---- Player events -> UI state -------------------------------------------
   useEffect(() => {
@@ -236,11 +238,23 @@ export default function App() {
     if (!p || typeof p.addEventListener !== "function") return;
     const onFrame = (e: any) => {
       const f = Number(e?.detail?.frame);
+      const {enabled,start,end}=liveLoop.current;
+      if(enabled && end>start && end<=durationFrames/fps && f>=Math.round(end*fps) && p.isPlaying()) {
+        p.seekTo(Math.round(start*fps));
+        setFrame(Math.round(start*fps));
+        return;
+      }
       if (Number.isFinite(f)) setFrame(Math.max(0, Math.floor(f)));
     };
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
-    const onEnded = () => setPlaying(false);
+    const onEnded = () => {
+      const {enabled,start,end}=liveLoop.current;
+      if(enabled && start<end && end<=durationFrames/fps){
+        p.seekTo(Math.round(start*fps));p.play();
+      } else setPlaying(false);
+    };
+    setPlaying(false);
     p.addEventListener("frameupdate", onFrame);
     p.addEventListener("play", onPlay);
     p.addEventListener("pause", onPause);
@@ -255,13 +269,14 @@ export default function App() {
         /* ignore */
       }
     };
-  }, [mode, playerReady]);
+  }, [playerKey,fps,durationFrames]);
 
   // ---- live schema validation (debounced, advisory only) -------------------
   useEffect(() => {
+    const controller=new AbortController();
     const t = setTimeout(async () => {
       try {
-        const res = await fetch("/api/validate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spec }) });
+        const res = await fetch("/api/validate", { signal:controller.signal, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spec }) });
         const data = await res.json();
         if (data && typeof data.valid === "boolean") {
           setValidation({ valid: data.valid, issues: data.issues ?? [], errorCount: data.errorCount, warningCount: data.warningCount });
@@ -270,7 +285,7 @@ export default function App() {
         /* validation is advisory; render still validates server-side */
       }
     }, 650);
-    return () => clearTimeout(t);
+    return () => {clearTimeout(t);controller.abort()};
   }, [spec]);
 
   // ---- render elapsed timer -------------------------------------------------
@@ -281,10 +296,7 @@ export default function App() {
   }, [renderState.running]);
 
   // ---- parse / upload -------------------------------------------------------
-  const postParse = useCallback(async (pending: PendingUpload, note?: string) => {
-    if (!pending.midiBase64) return;
-    setParseState({ busy: true, error: null, note });
-    try {
+  const parseSource = useCallback(async (pending: PendingUpload): Promise<Source> => {
       let meta: any;
       if (pending.metaText) {
         try {
@@ -307,27 +319,45 @@ export default function App() {
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.message || data.code || `parse_midi 失败（HTTP ${res.status}）`);
       const nextSong = data.song as SongData;
-      setSong(nextSong);
-      setSongRev((n) => n + 1);
-      setHiddenTracks(new Set());
-      setMidiInfo({ name: pending.midiName ?? "input.mid" });
-      if (data.audio?.path) setAudioInfo(data.audio);
+      if(data.audio?.path && typeof nextSong.audio==="object" && nextSong.audio)
+        nextSong.audio={...nextSong.audio,path:"assets/"+(pending.audioName || "audio")};
+      return {id:crypto.randomUUID(),media:pending,song:nextSong,audio:data.audio?.path?data.audio:null};
+  },[]);
+  const postParse = useCallback(async (pending: PendingUpload, note?: string) => {
+    if (!pending.midiBase64) return;
+    const ticket=++requestId.current;
+    setParseState({ busy: true, error: null, note });
+    try {
+      const next=await parseSource(pending);
+      if(ticket!==requestId.current)return;
+      const nextSong = next.song!;
+      edit(p=>{
+        const same=p.source.media.midiBase64===pending.midiBase64;
+        const output={...p.spec.output};
+        const config=same && p.source.media.audioBase64===pending.audioBase64 ? output.audio : null;
+        output.audio=next.audio ? {...config,path:"assets/"+next.audio.name} : null;
+        if(next.audio && !config)output.includeAudio=true;
+        const updated={...p.spec,output};delete updated.audio;delete updated.song;
+        return {...p,spec:updated,source:next,hidden:same?p.hidden:[],loop:same?p.loop:defaultLoop};
+      });
       setFrame(0);
       setPlaying(false);
       playerRef.current?.pause();
-      setPresetId((id) => id); // preset selection remains; the uploaded song is now the data source
       setParseState({ busy: false, error: null, note: `已解析 ${nextSong.tracks.length} 条轨道 · ${nextSong.notes?.length ?? 0} 个音符 · ${nextSong.bars?.length ?? 0} 小节` });
       setToast(note ?? `MIDI 已解析：${nextSong.tracks.length} 条轨道`);
     } catch (e) {
+      if(ticket!==requestId.current)return;
+      pendingRef.current=source.media;
       setParseState({ busy: false, error: (e as Error).message });
     }
-  }, []);
+  }, [edit,parseSource,source]);
 
   const handleMidiFile = useCallback(
     async (file: File) => {
       try {
         const base64 = await readFileBase64(file);
-        pendingRef.current = { ...pendingRef.current, midiName: file.name, midiBase64: base64 };
+        const prior=pendingRef.current;
+        pendingRef.current = { ...(prior.midiBase64?{}:prior), midiName: file.name, midiBase64: base64 };
         await postParse(pendingRef.current, `上传 ${file.name} → parse_midi`);
       } catch (e) {
         setParseState({ busy: false, error: (e as Error).message });
@@ -340,7 +370,6 @@ export default function App() {
       try {
         const text = await readFileText(file);
         pendingRef.current = { ...pendingRef.current, metaName: file.name, metaText: text };
-        setMetaName(file.name);
         if (pendingRef.current.midiBase64) await postParse(pendingRef.current, `合并 ${file.name} → parse_midi`);
         else setToast(`${file.name} 已就绪；再选 .mid 会一起解析`);
       } catch (e) {
@@ -368,14 +397,13 @@ export default function App() {
       e.preventDefault();
       const files = Array.from(e.dataTransfer.files ?? []);
       if (!files.length) return;
-      let pending = { ...pendingRef.current };
+      let pending = pendingRef.current.midiBase64 && files.some(f=>/\.midi?$/i.test(f.name))?{} as PendingUpload:{...pendingRef.current};
       for (const file of files) {
         const lower = file.name.toLowerCase();
         if (lower.endsWith(".mid") || lower.endsWith(".midi")) {
           pending = { ...pending, midiName: file.name, midiBase64: await readFileBase64(file) };
         } else if (lower.endsWith(".json")) {
           pending = { ...pending, metaName: file.name, metaText: await readFileText(file) };
-          setMetaName(file.name);
         } else if (file.type.startsWith("audio/") || AUDIO_EXT.test(file.name)) {
           pending = { ...pending, audioName: file.name, audioBase64: await readFileBase64(file) };
         }
@@ -394,7 +422,6 @@ export default function App() {
       metaName: boot.demo.metaName,
       metaText: JSON.stringify(boot.demo.meta),
     };
-    setMetaName(boot.demo.metaName);
     await postParse(pendingRef.current, "Demo 素材 → parse_midi");
   }, [postParse]);
 
@@ -415,36 +442,57 @@ export default function App() {
       if (!p) return;
       playerRef.current?.pause();
       setPlaying(false);
-      setSpec(clone(p.spec));
-      setPresetId(id);
-      setSongRev((n) => n + 1);
-      setHiddenTracks(new Set());
-      // Keep an uploaded MIDI when changing look; otherwise load the preset's demo song.
-      if (!pendingRef.current.midiBase64) setSong(clone(p.song));
-      pendingRef.current = {};
-      setMidiInfo(null);
-      setAudioInfo(null);
-      setMetaName(null);
+      edit(cur=>({...cur,presetId:id,spec:{...cur.spec,theme:clone(p.spec.theme),layout:clone(p.spec.layout)}}));
       setFrame(0);
-      setToast(`已切换预设：${p.name}`);
+      setToast(`外观已切换为 ${p.name}，素材与解说词已保留`);
     },
-    [],
+    [edit],
   );
 
   const patchSpec = useCallback((path: Path, value: any) => {
-    setSpec((prev) => setAt(prev, path, value));
-  }, []);
+    setSpec((prev) => setAt(prev, path, value),path.join("."));
+  }, [setSpec]);
 
   const setTrackColor = (trackId: string, color: string) => {
     setSpec((prev) => ({ ...prev, theme: { ...prev.theme, tracks: { ...(prev.theme.tracks ?? {}), [trackId]: color } } }));
   };
   const toggleTrack = (trackId: string) => {
-    setHiddenTracks((prev) => {
-      const next = new Set(prev);
+    edit((p) => {
+      const next = new Set(p.hidden);
       if (next.has(trackId)) next.delete(trackId);
       else next.add(trackId);
-      return next;
+      return {...p,hidden:[...next]};
     });
+  };
+
+  const restore = async (p:Project,fromZip:boolean) => {
+    const ticket=++requestId.current;
+    const data={...p};
+    if(fromZip){
+      const res=await fetch("/api/validate",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({spec:{...p.spec,song:p.source.song}})});
+      const checked=await res.json();
+      if(!checked.valid)throw Error(checked.issues?.[0]?.message||checked.message||"工程数据校验失败");
+      data.spec=checked.spec;delete data.spec.song;
+    }
+    if(p.source.media.audioBase64){
+      const next=await parseSource({midiBase64:boot.demo.midiBase64,...p.source.media});
+      data.source={...p.source,id:next.id,audio:next.audio};
+      if(!next.audio) throw Error("音频恢复失败");
+    }
+    if(ticket!==requestId.current)return;
+    playerRef.current?.pause();setFrame(0);setPlaying(false);setMode("video");
+    setJsonMode(false);setParseState({busy:false,error:null});
+    edit(()=>data);setToast(fromZip?"工程已打开":"已恢复本机版本，可撤销");
+  };
+  const reset=()=>{
+    if(!window.confirm("重置为示例工程？当前素材、文案与调参都会替换。可以撤销。"))return;
+    requestId.current++;
+    const next = boot.presets.find(p=>p.id===presetId)??initialPreset;
+    pendingRef.current={};playerRef.current?.pause();setPlaying(false);
+    setMode("video");setFrame(0);setJsonMode(false);setParseState({busy:false,error:null});
+    const id=crypto.randomUUID();
+    edit(()=>({source:{id,song:next.song,media:{midiName:boot.demo.midiName,midiBase64:boot.demo.midiBase64,metaName:boot.demo.metaName,metaText:JSON.stringify(boot.demo.meta)},audio:null},spec:next.spec,presetId:next.id,hidden:[],snap:"off",loop:defaultLoop}));
   };
 
   // ---- transport ------------------------------------------------------------
@@ -469,7 +517,9 @@ export default function App() {
       p.pause();
       setPlaying(false);
     } else {
-      if (frame >= durationFrames - 1) {
+      if(loop.enabled && loop.end>loop.start && loop.end<=totalSec && (frame/fps<loop.start || frame/fps>=loop.end)){
+        p.seekTo(Math.round(loop.start*fps));setFrame(Math.round(loop.start*fps));
+      }else if (frame >= durationFrames - 1) {
         p.seekTo(0);
         setFrame(0);
       }
@@ -668,21 +718,21 @@ export default function App() {
           <button type="button" className="btn soft" id="renderCover" disabled={renderState.running} onClick={() => runRender("cover")}>
             渲染封面
           </button>
-          <button type="button" className="btn primary" id="renderPreview" disabled={renderState.running} onClick={() => runRender("video", "preview")} title="快速审片：1920×1080 · 30fps · CRF 28">
+          <button type="button" className="btn primary" id="renderPreview" disabled={renderState.running||parseState.busy} onClick={() => runRender("video", "preview")} title={preview.width+"×"+preview.height+" · "+preview.fps+" fps · "+previewEncoding}>
             {renderState.running && renderState.kind === "video" && renderState.profile === "preview" ? "渲染中…" : "预览 1080"}
           </button>
           <button
             type="button"
             className="btn final-btn"
             id="renderVideo"
-            disabled={renderState.running}
+            disabled={renderState.running||parseState.busy||!profileModel.final.supported}
             onClick={() => {
               const ok = window.confirm(
-                "确认渲染 4K 成片？\n\n请先确认：静帧 / 1080 预览已验收通过，而且用户已明确点头。\n\n成片：3840×2160 · 30fps · H.264 High / yuv420p · 硬 CBR 目标 48 Mbps（实测约 43 Mbps，实测下限 32 Mbps）· AAC 320k。\n首次 4K 渲染更慢。",
+                "确认渲染 4K 成片？\n\n请确认静帧与 1080 预览均已验收，用户已明确同意。\n\n3840×2160 · 30fps · H.264 · 目标 "+profileModel.final.bitrate+"\n首次 4K 渲染更慢。",
               );
               if (ok) runRender("video", "final");
             }}
-            title="仅预览验收通过、用户点头后再点：3840×2160 · 30fps · 硬 CBR 目标码率 48 Mbps（实测约 43 Mbps）· AAC 320k"
+            title={profileModel.final.summary}
           >
             {renderState.running && renderState.kind === "video" && renderState.profile === "final" ? "渲染中…" : "渲成片 4K"}
           </button>
@@ -700,6 +750,7 @@ export default function App() {
             <span className="panel-tag">MIDI → SongData</span>
           </div>
           <div className="panel-scroll">
+            <ProjectTools editor={editor} restore={restore} reset={reset} toast={setToast} busy={parseState.busy}/>
             <div className="dropzone" id="dropzone" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
               <div className="drop-icon">01</div>
               <div className="drop-title">拖入 .mid / 音频 / meta.json</div>
@@ -753,6 +804,7 @@ export default function App() {
             ) : null}
             {parseState.note && !parseState.busy && !parseState.error ? <div className="inline-status ok">{parseState.note}</div> : null}
 
+            <VisualAssets spec={spec} setSpec={setSpec} toast={setToast}/>
             <button type="button" className="agent-callout" id="agentHint" data-testid="agent-hint" onClick={() => setHelpOpen(true)} title="这是给 AI 用的工具：打开 AI 接入面板">
               <span className="agent-entry-star">✦</span> 给 AI 用：点此把接入方式交给 Agent <span className="agent-callout-arrow">→</span>
             </button>
@@ -815,7 +867,7 @@ export default function App() {
               {!trackList.length ? <div className="empty-note">拖入一个 .mid，或点上方“载入 Demo 素材”，轨道会出现在这里。</div> : null}
             </div>
             <div className="fineprint">
-              隐藏轨道只影响本次预览/渲染；轨道颜色写入 <code>theme.tracks.&lt;track.id&gt;</code>。音频 mux 尚未用真实素材做 e2e；Demo 无声。
+              工程 ZIP 保留隐藏轨道。单独导出的 Spec 仅含配色与设置。示例无声。
             </div>
           </div>
         </aside>
@@ -828,7 +880,7 @@ export default function App() {
               <h2>
                 实时预览台 <span className="head-meta">{spec.layout.width}×{spec.layout.height} · {fps} fps</span>
                 <span className="profile-target" id="profileTarget" data-testid="profile-target" title="Player 始终是 1080p 审片预览；点右上「渲成片 4K」才走 4K 高码率成片">
-                  <b>审片</b> {profileModel.preview.label} · {profileModel.preview.width}×{profileModel.preview.height} · {profileModel.preview.crf ? `CRF ${profileModel.preview.crf}` : profileModel.preview.summary}
+                  <b>审片</b> {preview.width}×{preview.height} · {previewEncoding}
                   <i />
                   <b className={profileModel.final.supported ? "ok" : "bad"}>成片</b> {profileModel.final.label} · {profileModel.final.supported ? `${profileModel.final.width}×${profileModel.final.height} · ${profileModel.final.bitrate}` : "当前画布不支持"}
                 </span>
@@ -853,7 +905,7 @@ export default function App() {
               style={{ width: stageFit.width, height: stageFit.height }}
             >
               <Player
-                key={`${mode}:${presetId}:${songRev}`}
+                key={playerKey}
                 ref={playerRef}
                 component={(mode === "cover" ? CoverComposition : Breakdown) as any}
                 inputProps={{ spec, song: visibleSong } as any}
@@ -894,7 +946,7 @@ export default function App() {
                 step={1}
                 value={Math.min(frame, Math.max(0, durationFrames - 1))}
                 disabled={mode === "cover"}
-                onChange={(e) => seekTo(Number(e.target.value))}
+                onChange={(e) => seekTo(nearest(Number(e.target.value)/fps,points)*fps)}
                 aria-label="时间轴"
               />
               <div className="seek-ends">
@@ -917,6 +969,9 @@ export default function App() {
               </div>
             </div>
           </div>
+
+          <SyncControls project={project} edit={edit} frame={frame} tl={tl} cover={mode==="cover"}
+            playing={playing} seek={seekGlobalSec} points={points} toast={setToast}/>
 
           {renderState.running || renderState.result || renderState.error ? (
             <div className={`render-task ${renderState.running ? "is-running" : renderState.error ? "is-error" : "is-done"}`} data-testid="render-status" data-state={renderState.running ? "running" : renderState.error ? "error" : "done"} id="renderStatus">
@@ -1076,6 +1131,11 @@ export default function App() {
                 ) : null}
 
                 {tab === "blocks" ? (
+                  <>
+                  {schemaRoot.properties.effects && <details className="form-details" id="editorEffects">
+                    <summary>演奏效果与镜头</summary>
+                    <SchemaField schema={schemaRoot.properties.effects} root={schemaRoot} value={spec.effects??{}} path={["effects"]} onChange={patchSpec} fontOptions={fontOptions(spec)}/>
+                  </details>}
                   <BlocksPanel
                     spec={spec}
                     setSpec={setSpec}
@@ -1084,6 +1144,7 @@ export default function App() {
                     blockKeys={blockKeys}
                     setToast={setToast}
                   />
+                  </>
                 ) : null}
 
                 {tab === "narration" ? (
@@ -1094,6 +1155,7 @@ export default function App() {
                     mode={mode}
                     onCuesChange={(cues) => patchSpec(["narration", "cues"], cues)}
                     onSeekSec={seekGlobalSec}
+                    snapPoints={points}
                     onApplySpec={(next) => setSpec(next)}
                     onToast={setToast}
                   />

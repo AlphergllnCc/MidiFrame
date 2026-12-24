@@ -6,6 +6,7 @@ import { KitError, errorMessage } from "../errors.js";
 import type { AudioOutSpec, BarData, LyricLine, NoteData, SectionData, SongData, TrackData } from "../spec/types.js";
 import { midiToName } from "./gm.js";
 import { SPEC_VERSION } from "../version.js";
+import { anchorError } from "../spec/audio-sync.js";
 
 const MidiCtor: new (data: Uint8Array | ArrayBuffer) => any = (midiPkg as any).Midi ?? (midiPkg as any).default?.Midi ?? (midiPkg as any);
 
@@ -45,9 +46,12 @@ function normalizeAudio(input: any): AudioOutSpec | null {
   if (input == null) return null;
   if (typeof input === "string") return { path: input, offsetSec: 0, gainDb: 0 };
   if (typeof input === "object" && typeof input.path === "string" && input.path.length > 0) {
+    const error = anchorError(input.anchors);
+    if (error || !Number.isFinite(input.offsetSec ?? 0)) throw new KitError("META_INVALID", error ?? "Invalid audio offset.");
     const out: AudioOutSpec = {
       path: input.path,
-      offsetSec: typeof input.offsetSec === "number" && input.offsetSec >= 0 ? input.offsetSec : 0,
+      offsetSec: input.offsetSec ?? 0,
+      ...(input.anchors ? { anchors: input.anchors } : {}),
       gainDb: typeof input.gainDb === "number" ? input.gainDb : 0,
     };
     if (typeof input.bitrate === "string") out.bitrate = input.bitrate;
@@ -204,8 +208,10 @@ export function parseMidi(input: ParseMidiInput): ParseMidiOutput {
     };
     tracks.push(track);
     for (const n of rawNotes) {
-      const time = Math.max(0, Number(n.time) || 0);
-      const duration = Math.max(0, Number(n.duration) || 0);
+      // Use the same normalized tempo map as bars, including an implicit 120 BPM lead-in.
+      const tick = Math.max(0, Number(n.ticks) || 0);
+      const time = tickToSec(tick);
+      const duration = tickToSec(tick + Math.max(0, Number(n.durationTicks) || 0)) - time;
       const midiNum = Math.max(0, Math.min(127, Math.round(Number(n.midi) || 0)));
       notes.push({
         trackId: id,

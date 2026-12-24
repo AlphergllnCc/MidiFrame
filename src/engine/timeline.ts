@@ -181,14 +181,19 @@ export interface LaneEntry {
  * rules.emptyTrackHideSec, and grows back just before its next note arrives.
  * Neighbours absorb the freed height over layout.rowHeight.transitionSec.
  */
-export function computeLanes(spec: ResolvedSpec, song: SongData | null | undefined, timeSec: number): LaneEntry[] {
-  const tracks = song?.tracks ?? [];
+export function computeLanes(spec: ResolvedSpec, song: SongData | null | undefined, timeSec: number,
+  onlyTracks?: string[], reservedHeight = 0): LaneEntry[] {
+  const allTracks = song?.tracks ?? [];
+  const chosen = onlyTracks?.length ? allTracks.filter(t => onlyTracks.includes(t.id)) : [];
+  const tracks = chosen.length ? chosen : allTracks;
   const notes = song?.notes ?? [];
   const g = contentGeometry(spec);
   const p = spec.layout.page;
   const gap = spec.layout.rowHeight.laneGap;
   const hideSec = Math.max(0, Number(spec.rules.emptyTrackHideSec) || 0);
   const trans = Math.max(0, Number(spec.layout.rowHeight.transitionSec) || 0);
+  const lead = Math.max(0, spec.rules.emptyTrackLeadSec ?? trans);
+  const ramp = Math.min(lead, trans);
   const hideEmpty = spec.rules.hideEmptyTracks !== false;
   const byTrack = new Map<string, NoteData[]>();
   for (const t of tracks) byTrack.set(t.id, []);
@@ -199,21 +204,21 @@ export function computeLanes(spec: ResolvedSpec, song: SongData | null | undefin
   const weights: number[] = [];
   for (const t of tracks) {
     const tn = byTrack.get(t.id) ?? [];
-    if (tn.length === 0) {
-      weights.push(0);
-      continue;
-    }
     if (!hideEmpty) {
       weights.push(1);
       continue;
     }
+    if (tn.length === 0) {
+      weights.push(0);
+      continue;
+    }
     let w = 0;
     for (const span of trackSpans(spec, tn)) {
-      const inStart = span.start - trans;
+      const inStart = span.start - lead;
       const outStart = span.end + hideSec;
       const outEnd = outStart + trans;
       if (timeSec < inStart - 1e-6 || timeSec > outEnd + 1e-6) continue;
-      const up = trans <= 0 ? (timeSec >= span.start - 1e-6 ? 1 : 0) : clamp01((timeSec - inStart) / trans);
+      const up = ramp <= 0 ? 1 : clamp01((timeSec - inStart) / ramp);
       const down = trans <= 0 ? (timeSec <= outEnd + 1e-6 ? 1 : 0) : clamp01((outEnd - timeSec) / trans);
       w = Math.max(w, Math.min(up, down));
     }
@@ -222,7 +227,7 @@ export function computeLanes(spec: ResolvedSpec, song: SongData | null | undefin
   const sum = weights.reduce((a, b) => a + b, 0);
   const activeCount = weights.filter((w) => w > 0.001).length;
   const gapsTotal = Math.max(0, activeCount - 1) * gap;
-  const available = Math.max(0, g.contentHeight - p.paddingY * 2 - gapsTotal);
+  const available = Math.max(0, g.contentHeight - reservedHeight - p.paddingY * 2 - gapsTotal - 2);
   return tracks.map((track, i) => {
     const w = weights[i];
     return {

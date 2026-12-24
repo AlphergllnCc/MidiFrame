@@ -16,8 +16,9 @@ import http from "node:http";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { dispatchTool } from "../tools/index.js";
+import { dispatchTool, TOOL_NAMES } from "../tools/index.js";
 import { resolveSpec } from "../spec/resolve.js";
+import { forStudioProfile } from "./profile.js";
 import { renderProfileUiModel } from "../spec/profiles.js";
 import { prepareRenderInput } from "../render/assets.js";
 import { loadSchema } from "../schemas.js";
@@ -67,13 +68,14 @@ function buildPrompt(): string {
     "缺省数据不要编造：没有 tempo 就用 120 BPM / 4/4 并读 warnings；没有段落、歌词或文案就留空或先问我，绝不虚构。",
     "",
     "【接入】",
-    "- 主接口：MCP stdio（node dist/mcp/server.js），9 个工具：describe_capabilities、get_schema、validate_spec、resolve_spec、parse_midi、render_cover、render_still、render_video、inspect_frame。",
+    `- 主接口为 MCP stdio（node dist/mcp/server.js），共 ${TOOL_NAMES.length} 个工具。${TOOL_NAMES.join("、")}。`,
+    "- 长曲请用 parse_midi 的 summaryOnly 和 out。后续以 songPath 读取，按需调用 get_song_summary、get_song_range 和 patch_spec，可用 render_contact_sheet 一次审查多个时刻。",
     "- 不接 MCP 也能跑：CLI 为 node dist/cli/index.js <tool> ...（stdout 只有一行 JSON）；也可用 TypeScript API（dist/api.js 的 dispatchTool）。",
     "- 先读 README.zh-CN.md（或 README.md）、docs/AI_USAGE.md 与 skills/midi-breakdown/SKILL.md；需要细节再查 docs/SPEC.md、docs/TOOLS.md。",
     "",
     "【工作流（必须按顺序，硬门禁）】",
     "1. describe_capabilities → get_schema（name: spec；必要时查 input / output）→ parse_midi → validate_spec / resolve_spec。",
-    "2. 只通过 JSON Spec 定制：theme、layout、blocks.order、blocks.<id>.{enabled, props, style}、project.copy、rules、motion、output、audio。未知 token 允许透传；null 禁用块、false 关闭、数组整体替换、对象深合并。不要改组件，也不要把缺省值写死进代码。",
+    "2. 只通过 JSON Spec 定制：theme、layout、blocks.order、blocks.<id>.{enabled, props, style}、project.copy、rules、motion、effects、output、audio。未知 token 允许透传；null 禁用块、false 关闭、数组整体替换、对象深合并。不要改组件，也不要把缺省值写死进代码。",
     "3. render_cover（可选）→ render_still（默认 profile=preview，1920×1080）→ inspect_frame 看静帧；把封面/静帧交给用户或宿主确认。用户没确认静帧前，不要渲视频，更不要渲 4K。",
     "4. render_video（profile=preview；1920×1080 低码率）→ inspect_frame 抽帧并检查尺寸/帧数/码率 → 交给用户验收预览。一次只跑一个渲染，产物写到 out/。",
     "5. 只有用户明确验收通过并点头，才允许 render_video（profile=final，4K 高码率）。4K 前若用户没有明确同意，必须先问：「预览已验收，可以渲 4K 成片吗？」",
@@ -142,7 +144,7 @@ function buildSelfChecks(): Array<{ id: string; label: string; command: string; 
       id: "capabilities",
       label: "工具清单",
       command: "node dist/cli/index.js describe_capabilities",
-      expect: "ok:true · tools 共 9 个 · blocks 共 8 个（含 narration）",
+      expect: `ok:true · tools 共 ${TOOL_NAMES.length} 个 · blocks 共 8 个（含 narration）`,
     },
     {
       id: "schema",
@@ -456,11 +458,8 @@ async function handleRender(body: any): Promise<any> {
   return await enqueue(async () => {
     const spec: any = JSON.parse(JSON.stringify(body.spec));
     const song = body.song ?? spec.song ?? null;
-    // "渲成片 4K" / "预览 1080" are delivery intents: reset the output encoding
-    // fields so a resolved preview spec can be re-targeted without tripping
-    // the profile cross-field validation (final rejects inherited crf/resolution).
     if (kind === "video" && (body.profile === "preview" || body.profile === "final")) {
-      spec.output = { ...(spec.output ?? {}), profile: body.profile, crf: null, bitrate: null, resolution: null, fps: null, codec: "h264" };
+      spec.output = forStudioProfile(spec.output, body.profile);
     }
     fs.mkdirSync(STUDIO_OUT, { recursive: true });
     const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);

@@ -37,7 +37,9 @@ const server = new Server(
     instructions: [
       `midi-breakdown-kit ${VERSION} (spec schema ${SPEC_VERSION}) — AI-first MIDI breakdown video toolkit.`,
       "Start with describe_capabilities, then get_schema(name='spec') / get_schema(name='input', tool=...).",
-      "Typical loop: parse_midi → validate_spec / resolve_spec → render_cover + render_still → inspect_frame → render_video.",
+      "Use parse_midi with summaryOnly:true and optional out to save SongData (otherwise a unique scratch path is used). Reuse songPath with get_song_summary, get_song_range and render tools instead of copying notes.",
+      "Use patch_spec for a validated partial update. Keep the user's exact narration text.",
+      "Inspect preview stills or render_contact_sheet first. Wait for user approval before preview video. Only render final 4K after preview acceptance and explicit approval.",
       "Every tool returns the unified envelope { ok, code, message?, artifacts, metrics, warnings, logs, ... }. Check ok before using payload fields.",
       "All visual choices come from the spec: theme tokens, layout, project copy, blocks.<id>.{enabled,props,style}, rules, motion, output. No hard-coded palette or copy in built-in blocks.",
       "Pass relative paths (specPath, midi, out, entry, path) for portability; cwd is the server process's working directory.",

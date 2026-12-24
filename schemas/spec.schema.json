@@ -16,7 +16,8 @@
     "motion": { "$ref": "#/$defs/motion" },
     "output": { "$ref": "#/$defs/output" },
     "narration": { "$ref": "#/$defs/narration" },
-    "audio": { "oneOf": [{ "type": "null" }, { "type": "string" }, { "$ref": "#/$defs/audioOut" }] },
+    "effects": { "$ref": "#/$defs/videoEffects" },
+    "audio": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/nonEmptyString" }, { "$ref": "#/$defs/audioOut" }] },
     "song": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/song" }] }
   },
   "$defs": {
@@ -331,6 +332,58 @@
         "frame": { "type": "boolean" }
       }
     },
+    "trackIds": {
+      "type": "array", "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "pattern": "\\S" }
+    },
+    "shotCue": {
+      "type": "object", "required": ["startSec", "endSec"],
+      "description": "Global seconds [startSec,endSec). Keep only the named lanes and zoom time about the playhead.",
+      "properties": {
+        "startSec": { "type": "number", "minimum": 0 },
+        "endSec": { "type": "number", "exclusiveMinimum": 0 },
+        "trackIds": { "$ref": "#/$defs/trackIds" },
+        "zoom": { "type": "number", "minimum": 1, "maximum": 8 }
+      }
+    },
+    "chordCue": {
+      "type": "object", "required": ["startSec", "endSec", "label"],
+      "description": "A user-supplied chord annotation in global seconds. Labels are displayed verbatim.",
+      "properties": {
+        "startSec": { "type": "number", "minimum": 0 },
+        "endSec": { "type": "number", "exclusiveMinimum": 0 },
+        "label": { "type": "string", "minLength": 1, "pattern": "\\S" }
+      }
+    },
+    "videoEffects": {
+      "type": "object",
+      "description": "Optional MIDI roll effects. Omit this group for the original styling.",
+      "properties": {
+        "focus": {
+          "type": "object",
+          "properties": {
+            "trackIds": { "$ref": "#/$defs/trackIds" },
+            "followNarration": { "type": "boolean" },
+            "dim": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "unison": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "minTracks": { "type": "integer", "minimum": 2 },
+            "windowSec": { "type": "number", "minimum": 0, "maximum": 0.25 },
+            "matchPitch": { "type": "boolean" }
+          }
+        },
+        "velocity": {
+          "type": "object",
+          "properties": { "brightness": { "type": "boolean" }, "particles": { "type": "boolean" } }
+        },
+        "shots": { "type": "array", "items": { "$ref": "#/$defs/shotCue" } },
+        "chords": { "type": "array", "items": { "$ref": "#/$defs/chordCue" } }
+      }
+    },
     "narrationCue": {
       "type": "object",
       "additionalProperties": true,
@@ -340,6 +393,7 @@
         "startSec": { "type": "number", "minimum": 0, "description": "GLOBAL start time in seconds (0 = first frame, includes cover/intro offset)." },
         "endSec": { "type": "number", "description": "GLOBAL end time in seconds (exclusive); must be greater than startSec." },
         "text": { "type": "string", "minLength": 1, "description": "Narration text shown on screen. Whitespace-only text is rejected by validate_spec." },
+        "focusTracks": { "$ref": "#/$defs/trackIds" },
         "speaker": { "type": "string", "description": "Optional speaker / voice label. Never invented by the engine." }
       }
     },
@@ -435,6 +489,7 @@
       "additionalProperties": true,
       "properties": {
         "emptyTrackHideSec": { "type": "number", "minimum": 0 },
+        "emptyTrackLeadSec": { "type": "number", "minimum": 0, "description": "Seconds before the next onset to reopen a lane. Defaults to rowHeight.transitionSec." },
         "hideEmptyTracks": { "type": "boolean" },
         "barsPerScreen": { "type": "integer", "minimum": 1, "maximum": 8 },
         "labelStrategy": { "enum": ["sparse", "top", "all", "none"] },
@@ -476,7 +531,18 @@
       "additionalProperties": true,
       "properties": {
         "path": { "$ref": "#/$defs/nonEmptyString" },
-        "offsetSec": { "type": "number", "minimum": 0 },
+        "offsetSec": { "type": "number", "description": "Delay the entire source mapping, including anchors, by this many seconds. A negative offset skips ahead." },
+        "anchors": {
+          "type": "array",
+          "description": "Strictly increasing pairs of global video time and source audio time. Linear interpolation, unit speed outside.",
+          "items": {
+            "type": "object", "required": ["videoSec", "audioSec"],
+            "properties": {
+              "videoSec": { "type": "number", "minimum": 0 },
+              "audioSec": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
         "gainDb": { "type": "number" },
         "bitrate": { "type": "string" },
         "loop": { "type": "boolean" }
@@ -586,7 +652,7 @@
         "bars": { "type": "array", "items": { "$ref": "#/$defs/bar" } },
         "sections": { "type": "array", "items": { "$ref": "#/$defs/section" } },
         "lyrics": { "type": "array", "items": { "$ref": "#/$defs/lyric" } },
-        "audio": { "oneOf": [{ "type": "null" }, { "type": "string" }, { "$ref": "#/$defs/audioOut" }] },
+        "audio": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/nonEmptyString" }, { "$ref": "#/$defs/audioOut" }] },
         "meta": { "type": "object", "additionalProperties": true },
         "tempo": { "type": "object", "additionalProperties": true },
         "source": { "type": "object", "additionalProperties": true }
