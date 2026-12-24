@@ -8,6 +8,14 @@
 
 [Quick start](#30-second-quick-start) · [MCP setup](#mcp-server) · [AI usage loop](docs/AI_USAGE.md) · [Spec reference](docs/SPEC.md) · [Tools reference](docs/TOOLS.md)
 
+## Use it with an agent (30 seconds)
+
+- **Host agent setup (recommended)**: paste the [MCP config](#mcp-server) into `mcpServers` (stdio, `node dist/mcp/server.js`). In Studio, the top-bar **“给 Agent 用 · AI 接入”** panel offers one-click copies of the MCP config, CLI commands and prompt.
+- **Hand the task to an agent**: copy the [agent prompt](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent) → `describe_capabilities` / `get_schema(spec)` → `parse_midi` → `validate_spec` / `resolve_spec` → `render_cover` → `render_still` → `render_video`. Edit the spec only, never components; never invent missing data; return artifacts + metrics + warnings. Full loop: [AI usage guide](docs/AI_USAGE.md).
+- **No MCP?** `node dist/cli/index.js describe_capabilities` (one JSON line on stdout) or the TS API (`dist/api.js`). The 3-step self-check is in [AI_USAGE.md](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent).
+
+Panel screenshot: [docs/ui-spec-studio-agent.png](docs/ui-spec-studio-agent.png) — MCP config, CLI commands, prompt and the 3-step self-check, all copy-ready.
+
 ---
 
 ## For AI agents: start here

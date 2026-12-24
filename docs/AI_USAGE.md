@@ -1,6 +1,6 @@
 # AI usage guide
 
-This kit is built for an **AI agent as the primary user**. There is no web UI, no template gallery, no "human preset" to click. An agent talks to it through MCP tools (or the equivalent CLI/TS API), reads JSON, edits a spec, renders, and checks pixels. This guide is the playbook to put in an agent's system prompt or skill.
+This kit is built for an **AI agent as the primary user**. The main surfaces are MCP tools and the equivalent CLI / TS API; there is no template gallery and no hosted UI to click through. A local **Spec Studio** workbench (`npm run studio`) exists as an optional human preview / spec editor over the same engine — its **“给 Agent 用 · AI 接入”** panel holds copy-ready hand-off material. An agent reads JSON, edits a spec, renders, and checks pixels. This guide is the playbook to put in an agent's system prompt or skill.
 
 ## The one-paragraph mental model
 
@@ -31,6 +31,58 @@ Constraints:
 Deliver: spec.json, song.json, cover.png, still.png, video, and a JSON report
 {artifacts, metrics, warnings} plus a one-line design rationale.
 ```
+
+<a id="agent-handoff"></a>
+## 给 Agent 用：把接入方式交给宿主 Agent
+
+三条路共用同一个工具层，**优先 MCP**；不接 MCP 也能用 CLI 或 TypeScript API。
+
+| 方式 | 真实入口 | 最短说明 |
+| --- | --- | --- |
+| **MCP（推荐）** | `node dist/mcp/server.js`（等价 `npm run mcp`） | stdio JSON-RPC 2.0，无 HTTP、无端口；把 Studio 面板里复制的 `mcpServers` 配置粘进宿主 Agent。需要 **Node.js ≥ 20**、`npm install`；源码包先 `npm run build`（可运行包已带 `dist/`）。 |
+| **CLI** | `node dist/cli/index.js <tool> ...` | **stdout 只有一行 JSON**，日志走 stderr；`ok:true` 才 exit 0。见下方命令与 [TOOLS.md](TOOLS.md)。 |
+| **TypeScript API** | `dist/api.js` → `dispatchTool(name, args)` | 与 MCP / CLI 完全同一实现；类型在 `dist/api.d.ts`。 |
+
+### 复制给宿主 Agent 的 Prompt（中文）
+
+下面这段与 Studio「给 Agent 用 · AI 接入」面板里的一键复制内容一致（面板会用当前提示词生成）；把它和你的素材一起交给宿主 Agent 即可。
+
+```text
+你是接手 MidiFrame（midi-breakdown-kit）的 AI Agent。这是一个 AI-first、完全由 JSON Spec 驱动的音乐拆解视频工具包：你通过 MCP / CLI / TypeScript API 调用它，不修改组件代码。
+
+【任务与输入】
+根据我提供的素材产出可复用的 spec，以及封面、静帧、短视频。开始前先盘点输入：.mid（必需）、meta.json（可选：title / artist / album / audio / lyrics）、音频（可选）、文案（可选）。
+缺省数据不要编造：没有 tempo 就用 120 BPM / 4/4 并读 warnings；没有段落、歌词或文案就留空或先问我，绝不虚构。
+
+【接入】
+- 主接口：MCP stdio（node dist/mcp/server.js），9 个工具：describe_capabilities、get_schema、validate_spec、resolve_spec、parse_midi、render_cover、render_still、render_video、inspect_frame。
+- 不接 MCP 也能跑：CLI 为 node dist/cli/index.js <tool> ...（stdout 只有一行 JSON）；也可用 TypeScript API（dist/api.js 的 dispatchTool）。
+- 先读 README.zh-CN.md（或 README.md）与 docs/AI_USAGE.md；需要细节再查 docs/SPEC.md、docs/TOOLS.md。
+
+【工作流】
+1. describe_capabilities → get_schema（name: spec；必要时查 input / output）→ parse_midi → validate_spec / resolve_spec。
+2. 只通过 JSON Spec 定制：theme、layout、blocks.order、blocks.<id>.{enabled, props, style}、project.copy、rules、motion、output、audio。未知 token 允许透传；null 禁用块、false 关闭、数组整体替换、对象深合并。不要改组件，也不要把缺省值写死进代码。
+3. 渲染顺序：render_cover → render_still → render_video → inspect_frame。一次只跑一个渲染；产物写到 out/。
+4. validate_spec 的报错先修到 valid=true；warnings 必须保留并转述，不得隐瞒。
+
+【诚实边界】
+音频混流、4:3 / 竖屏版式、自定义 block / 字体、MP4 + 音频 e2e 未做自动验收；不要声称未验证的能力。真实歌曲、封面、歌词、logo、水印不要引入 demo。
+
+【交付】
+返回并解释：改动后的 spec；每个产物 artifacts 的绝对路径、字节与尺寸/时长；metrics（fps、frames、codec）；warnings；未达标项。失败时给出错误码与修复建议。
+```
+
+### 接入成功后，先跑这 3 步自检
+
+在 kit 根目录执行（MCP 连上后调用同名工具即可）：
+
+```bash
+node dist/cli/index.js describe_capabilities
+node dist/cli/index.js get_schema --json '{"name":"spec"}'
+node dist/cli/index.js parse_midi --midi examples/demo/demo-music.mid --meta examples/demo/meta.json
+```
+
+期望依次得到：`ok:true`、tools 共 9 个、blocks 共 7 个；`ok:true` 且返回 spec 的 JSON Schema；`ok:true`、5 tracks、271 notes、8 bars、2 sections。三步都通过，再让 Agent 进入正式工作流。
 
 ## How to customize (recipes)
 

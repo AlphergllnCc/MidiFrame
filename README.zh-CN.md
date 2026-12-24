@@ -11,6 +11,14 @@
 
 [30 秒快速上手](#30-秒快速上手) · [MCP 配置](#mcp-server-配置) · [AI 调用指南](docs/AI_USAGE.md) · [Spec 规范文档](docs/SPEC.md) · [工具文档](docs/TOOLS.md)
 
+## 给 Agent 用（30 秒）
+
+- **宿主 Agent 接入（推荐）**：把 [MCP 配置](#mcp-server-配置) 粘进 `mcpServers`（stdio，`node dist/mcp/server.js`）；或直接在 Studio 点顶栏 **「给 Agent 用 · AI 接入」**，一键复制 MCP 配置、CLI 命令与 Prompt。
+- **把任务交给 Agent**：复制 [给 Agent 的 Prompt](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent) → `describe_capabilities` / `get_schema(spec)` → `parse_midi` → `validate_spec` / `resolve_spec` → `render_cover` → `render_still` → `render_video`。只改 spec，不改组件；缺省数据不编造；交付 artifacts + metrics + warnings。完整步骤见 [AI 调用指南](docs/AI_USAGE.md)。
+- **不接 MCP 也能跑**：`node dist/cli/index.js describe_capabilities`（stdout 只有一行 JSON），或 TypeScript API `dist/api.js`；接入后 3 步自检见 [AI_USAGE.md](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent)。
+
+面板截图：[docs/ui-spec-studio-agent.png](docs/ui-spec-studio-agent.png)（MCP 配置、CLI 命令、Prompt 与 3 步自检都在里面，可一键复制）。
+
 ---
 
 ## 核心特性一览

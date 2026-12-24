@@ -25,6 +25,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "out");
 const REPORT = path.join(OUT, "ui-smoke.json");
 const SHOT = path.join(OUT, "ui-spec-studio.png");
+const SHOT_AGENT = path.join(OUT, "ui-spec-studio-agent.png");
 const EXPORTED = path.join(OUT, "ui-exported-spec.json");
 const DEMO_MIDI = path.join(ROOT, "examples", "demo", "demo-music.mid");
 const startedAt = new Date().toISOString();
@@ -156,7 +157,12 @@ try {
   record("server.health", health.ok === true && health.metrics?.studioBuilt === true, `studioBuilt=${health.metrics?.studioBuilt}`);
 
   browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"] });
-  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1, acceptDownloads: true });
+  const context = await browser.newContext({
+    viewport: { width: 1920, height: 1080 },
+    deviceScaleFactor: 1,
+    acceptDownloads: true,
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
   const page = await context.newPage();
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(`pageerror: ${e.message}`));
@@ -200,6 +206,84 @@ try {
   record("layout.presetsAndTracks", layout.presets === 3 && layout.tracks === 5, `presets=${layout.presets} tracks=${layout.tracks}`);
   record("validation.initialValid", /Spec 有效/.test(layout.validation ?? ""), layout.validation);
   await page.screenshot({ path: path.join(OUT, "ui-smoke-initial.png") });
+
+  // ---- 1b. AI hand-off entry: top-bar button + left-column hint open the same panel -----
+  const hintVisible = await page.locator("#agentHint").isVisible();
+  const topEntryVisible = await page.locator("#helpOpen").isVisible();
+  await page.locator("#helpOpen").click();
+  await page.waitForSelector("#helpModal", { timeout: 5000 });
+  await page.waitForTimeout(350);
+  const agentPanel = await page.evaluate(() => {
+    const text = (sel) => document.querySelector(sel)?.textContent?.trim() ?? "";
+    const btnEnabled = (sel) => {
+      const el = document.querySelector(sel);
+      return !!el && !el.disabled;
+    };
+    const cards = [...document.querySelectorAll("#helpModal .agent-card")].map((el) => el.id || "prompt");
+    return {
+      title: text("#helpModal h2"),
+      cards: cards.length,
+      mcpDisplay: text("#helpMcp"),
+      cli: text("#helpCli"),
+      prompt: document.querySelector("#helpPrompt")?.value ?? "",
+      selfChecks: [...document.querySelectorAll("#agentSelfCheck li")].map((el) => ({ id: el.getAttribute("data-selfcheck"), text: el.textContent?.replace(/\s+/g, " ").trim() ?? "" })),
+      buttons: { copyMcp: btnEnabled("#copyMcp"), copyPrompt: btnEnabled("#copyPrompt"), copyCli: btnEnabled("#copyCli"), close: btnEnabled("#helpClose") },
+      hintText: text("#agentHint"),
+      topEntryText: text("#helpOpen"),
+    };
+  });
+  await page.screenshot({ path: SHOT_AGENT });
+  const agentShotBuf = fs.readFileSync(SHOT_AGENT);
+  const agentShotPng = PNG.sync.read(agentShotBuf);
+  result.artifacts.agentShot = { path: SHOT_AGENT, bytes: agentShotBuf.length, width: agentShotPng.width, height: agentShotPng.height };
+  const agentPanelOk =
+    agentPanel.cards === 3 &&
+    agentPanel.selfChecks.length === 3 &&
+    /mcpServers/.test(agentPanel.mcpDisplay) &&
+    agentPanel.mcpDisplay.includes("<path-to-kit>/dist/mcp/server.js") &&
+    agentPanel.mcpDisplay.includes('"cwd"') &&
+    agentPanel.cli.includes("node dist/cli/index.js describe_capabilities") &&
+    agentPanel.cli.includes("parse_midi") &&
+    agentPanel.cli.includes("npm run demo") &&
+    ["describe_capabilities", "get_schema", "parse_midi", "validate_spec", "resolve_spec", "render_cover", "render_still", "render_video", "warnings"].every((k) => agentPanel.prompt.includes(k)) &&
+    /render_video/.test(agentPanel.prompt) &&
+    agentPanel.selfChecks.some((s) => s.text.includes("describe_capabilities")) &&
+    agentPanel.selfChecks.some((s) => s.text.includes("get_schema --json")) &&
+    agentPanel.selfChecks.some((s) => s.text.includes("parse_midi --midi examples/demo/demo-music.mid")) &&
+    Object.values(agentPanel.buttons).every(Boolean);
+  result.measurements.agentAccess = { hintVisible, topEntryVisible, shot: result.artifacts.agentShot, cards: agentPanel.cards, selfChecks: agentPanel.selfChecks.map((s) => s.id), buttons: agentPanel.buttons };
+  record("agentAccess.modal", hintVisible && topEntryVisible && agentPanelOk, `cards=${agentPanel.cards} selfChecks=${agentPanel.selfChecks.length} hint=${hintVisible} top=${topEntryVisible}`);
+
+  // Copy buttons must really write to the clipboard (MCP config + prompt), not just look nice.
+  await page.locator("#copyMcp").click();
+  await page.waitForTimeout(180);
+  const mcpNote = await page.locator("#agentMcpCard .modal-label span").innerText();
+  const mcpClip = await page.evaluate(async () => { try { return await navigator.clipboard.readText(); } catch { return ""; } });
+  await page.locator("#copyPrompt").click();
+  await page.waitForTimeout(180);
+  const promptClip = await page.evaluate(async () => { try { return await navigator.clipboard.readText(); } catch { return ""; } });
+  await page.waitForTimeout(180);
+  await page.locator("#copyCli").click();
+  await page.waitForTimeout(180);
+  const cliClip = await page.evaluate(async () => { try { return await navigator.clipboard.readText(); } catch { return ""; } });
+  const promptClipNorm = promptClip.replace(/\r\n/g, "\n").trim();
+  const copyOk =
+    /已复制/.test(mcpNote) &&
+    mcpClip.includes('"mcpServers"') &&
+    mcpClip.includes("dist") &&
+    mcpClip.includes('"cwd"') &&
+    promptClipNorm === agentPanel.prompt.trim() &&
+    cliClip.includes("node dist/cli/index.js describe_capabilities");
+  result.measurements.agentCopy = { mcpNote: mcpNote.trim(), mcpClipHasConfig: mcpClip.includes('"mcpServers"'), promptClipMatches: promptClipNorm === agentPanel.prompt.trim(), cliClipHasCommand: cliClip.includes("node dist/cli/index.js describe_capabilities") };
+  record("agentAccess.copy", copyOk, `MCP copied=${mcpClip.includes('"mcpServers"')} prompt copied=${promptClipNorm === agentPanel.prompt.trim()} CLI copied=${cliClip.includes("describe_capabilities")}`);
+  await page.locator("#helpClose").click();
+  await page.waitForSelector("#helpModal", { state: "detached", timeout: 5000 });
+  // left-column hint must open the same panel
+  await page.locator("#agentHint").click();
+  await page.waitForSelector("#helpModal", { timeout: 5000 });
+  await page.locator("#helpClose").click();
+  await page.waitForSelector("#helpModal", { state: "detached", timeout: 5000 });
+  await page.waitForTimeout(300);
 
   // ---- 2. timeline seek (the real Player must show SongData, not just chrome) --------
   const playerLoc = page.locator("#playerFrame");

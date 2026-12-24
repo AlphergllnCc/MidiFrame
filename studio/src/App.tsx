@@ -30,6 +30,9 @@ export interface StudioBoot {
   demo: DemoBoot;
   prompt: string;
   mcpConfig: string;
+  mcpConfigDisplay: string;
+  cliCommands: string[];
+  selfChecks: Array<{ id: string; label: string; command: string; expect: string }>;
   guideUrl: string;
   repoUrl: string;
   specSchema: any;
@@ -627,12 +630,12 @@ export default function App() {
           </div>
         </div>
         <div className="top-actions">
+          <button type="button" className="btn agent-entry" id="helpOpen" data-testid="agent-entry" onClick={() => setHelpOpen(true)}>
+            <span className="agent-entry-star">✦</span> 给 Agent 用<span className="agent-entry-extra"> · AI 接入</span>
+          </button>
           <span className={`val-chip ${validation ? (validation.valid ? "ok" : "bad") : ""}`} id="validationChip" title="validate_spec 实时校验">
             <i /> {validation ? (validation.valid ? "Spec 有效" : `${validation.errorCount ?? validation.issues.length} 项错误`) : "校验中…"}
           </span>
-          <button type="button" className="btn ghost" id="helpOpen" onClick={() => setHelpOpen(true)}>
-            AI 接入 / 复制指令
-          </button>
           <button type="button" className="btn ghost" id="exportSpec" data-testid="export-spec" onClick={exportSpec}>
             导出 Spec JSON
           </button>
@@ -712,6 +715,10 @@ export default function App() {
               </div>
             ) : null}
             {parseState.note && !parseState.busy && !parseState.error ? <div className="inline-status ok">{parseState.note}</div> : null}
+
+            <button type="button" className="agent-callout" id="agentHint" data-testid="agent-hint" onClick={() => setHelpOpen(true)} title="这是给 AI 用的工具：打开 AI 接入面板">
+              <span className="agent-entry-star">✦</span> 给 AI 用：点此把接入方式交给 Agent <span className="agent-callout-arrow">→</span>
+            </button>
 
             <div className="section-head">
               <span className="eyebrow">PRESETS</span>
@@ -1076,50 +1083,113 @@ export default function App() {
       </main>
 
       {helpOpen ? (
-        <div className="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-label="把 MIDI Breakdown Kit 交给 AI" onClick={(e) => { if (e.target === e.currentTarget) setHelpOpen(false); }}>
-          <div className="modal">
+        <div className="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-label="给 Agent 用的接入方式" onClick={(e) => { if (e.target === e.currentTarget) setHelpOpen(false); }}>
+          <div className="modal agent-modal">
             <div className="modal-head">
               <div>
                 <div className="eyebrow">AI-FIRST · HANDOFF</div>
-                <h2>把这套东西交给 AI</h2>
+                <h2>这是给 AI 用的工具：把接入方式交给你的 Agent</h2>
               </div>
               <button type="button" className="btn ghost" id="helpClose" onClick={() => setHelpOpen(false)}>
                 关闭 ✕
               </button>
             </div>
             <p className="modal-lead">
-              Studio 是给人用的预览与调参台；真正的自动化入口仍是 <b>MCP + JSON Schema + TypeScript API + 机器 CLI</b>。把下面这段复制给你自己的 coding agent。
+              Studio 只是给人看的预览 / 调参台；真正干活的是<b>宿主 Agent</b>。把下面任一方式交给它，让它自己读 Spec、跑渲染 —— <b>MCP 最推荐</b>；不接 MCP 也能用 CLI / API。
             </p>
-            <div className="modal-col">
-              <div className="modal-label">
-                给 AI 的接入指令 <span>{copyNote === "prompt" ? "已复制 ✓" : ""}</span>
+            <div className="agent-grid">
+              <section className="agent-card" id="agentMcpCard">
+                <div className="agent-card-head">
+                  <span className="agent-num">01</span>
+                  <div>
+                    <h3>MCP <em>推荐给宿主 Agent</em></h3>
+                    <p>
+                      stdio JSON-RPC 2.0，无 HTTP、无端口；stdout 专用于协议，日志走 stderr。需要 <b>Node.js ≥ 20</b>；在 kit 根目录执行 <code>npm install</code> 装依赖；源码包先 <code>npm run build</code>（可运行包已带 <code>dist/</code>）。启动命令就是 <code>node dist/mcp/server.js</code>，等价于 <code>npm run mcp</code>。
+                    </p>
+                  </div>
+                </div>
+                <div className="modal-label">
+                  MCP 配置 · 粘到宿主 Agent 的 <code>mcpServers</code> <span>{copyNote === "mcp" ? "已复制 ✓" : ""}</span>
+                </div>
+                <pre className="mcp" id="helpMcp">{boot.mcpConfigDisplay}</pre>
+                <div className="agent-copy-row">
+                  <button type="button" className="btn primary" id="copyMcp" onClick={() => copyText(boot.mcpConfig, "mcp")}>
+                    复制 MCP 配置
+                  </button>
+                  <span className="agent-copy-hint">
+                    复制内容会填入本机绝对路径，可直接粘贴运行；界面显示 <code>&lt;path-to-kit&gt;</code> 占位，避免把机器路径带进截图。
+                  </span>
+                </div>
+              </section>
+              <section className="agent-card" id="agentCliCard">
+                <div className="agent-card-head">
+                  <span className="agent-num">02</span>
+                  <div>
+                    <h3>CLI / API <em>不接 MCP 也能跑</em></h3>
+                    <p>
+                      同一个工具层的机器接口。CLI 的 stdout <b>只有一行 JSON</b>（日志走 stderr，<code>ok:true</code> 才 exit 0）；TypeScript API 用 <code>dist/api.js</code> 的 <code>dispatchTool(name, args)</code>，与 MCP / CLI 完全同一实现。
+                    </p>
+                  </div>
+                </div>
+                <div className="modal-label">
+                  最短可用命令 · 在 kit 根目录执行 <span>{copyNote === "cli" ? "已复制 ✓" : ""}</span>
+                </div>
+                <pre className="mcp" id="helpCli">{boot.cliCommands.join("\n")}</pre>
+                <div className="agent-copy-row">
+                  <button type="button" className="btn soft" id="copyCli" onClick={() => copyText(boot.cliCommands.join("\n"), "cli")}>
+                    复制 CLI 命令
+                  </button>
+                  <span className="agent-copy-hint">
+                    真实入口：<code>describe_capabilities</code> → <code>validate_spec</code> → <code>parse_midi</code> → <code>render_*</code>；<code>npm run demo</code> 跑全套。
+                  </span>
+                </div>
+              </section>
+            </div>
+            <section className="agent-card agent-prompt-card">
+              <div className="agent-card-head">
+                <span className="agent-num">03</span>
+                <div>
+                  <h3>复制给 Agent 的 Prompt <em>直接粘贴给宿主 Agent</em></h3>
+                  <p>
+                    写明输入（midi / meta / audio / 文案）、工具流程、只改 spec 不改组件、缺省数据不编造，以及必须交付 artifacts + metrics + warnings。
+                  </p>
+                </div>
               </div>
-              <textarea readOnly id="helpPrompt" value={boot.prompt} rows={12} onFocus={(e) => e.currentTarget.select()} />
+              <textarea readOnly id="helpPrompt" className="agent-prompt" value={boot.prompt} rows={11} onFocus={(e) => e.currentTarget.select()} />
               <div className="modal-row">
                 <button type="button" className="btn primary" id="copyPrompt" onClick={() => copyText(boot.prompt, "prompt")}>
-                  复制给 AI 的接入指令
+                  复制给 Agent 的 Prompt{copyNote === "prompt" ? " · 已复制 ✓" : ""}
                 </button>
                 <a className="btn ghost" href={boot.guideUrl} target="_blank" rel="noreferrer">
-                  打开给 agent 的说明文件 docs/AI_USAGE.md ↗
+                  docs/AI_USAGE.md ↗
                 </a>
                 <a className="btn ghost" href={boot.repoUrl} target="_blank" rel="noreferrer">
                   GitHub ↗
                 </a>
               </div>
-            </div>
-            <div className="modal-col">
-              <div className="modal-label">
-                MCP 配置（只读） <span>{copyNote === "mcp" ? "已复制 ✓" : ""}</span>
+            </section>
+            <section className="agent-selfcheck" id="agentSelfCheck">
+              <div className="agent-selfcheck-head">
+                <div>
+                  <div className="eyebrow">SELF-CHECK · 3 STEPS</div>
+                  <b>接入成功后，让 Agent 先跑这 3 步再动手</b>
+                </div>
+                <span>命令复制到终端即可；在 MCP 里则按同名工具调用。</span>
               </div>
-              <pre className="mcp" id="helpMcp">
-                {boot.mcpConfig}
-              </pre>
-              <button type="button" className="btn ghost" id="copyMcp" onClick={() => copyText(boot.mcpConfig, "mcp")}>
-                复制 MCP 配置
-              </button>
-            </div>
+              <ol>
+                {boot.selfChecks.map((s) => (
+                  <li key={s.id} data-selfcheck={s.id}>
+                    <div className="selfcheck-line">
+                      <b>{s.label}</b>
+                      <code>{s.command}</code>
+                    </div>
+                    <div className="selfcheck-expect">期望：{s.expect}</div>
+                  </li>
+                ))}
+              </ol>
+            </section>
             <p className="modal-fine">
-              诚实范围：Player 可实时预览，但 MP4 / 封面仍需后端渲染；音频混流、4:3/竖屏版式、自定义 block / 字体未做自动验收；Remotion 使用自己的许可，不是 CC BY 4.0；CI 未观测。Tauri / Electron 桌面壳是后续计划，本轮未做。
+              诚实范围：Player 可实时预览，但封面 / 静帧 / MP4 仍需后端 Remotion 渲染（MP4 按钮已接线，快速 smoke 只真实点封面）；音频混流、4:3 / 竖屏版式、自定义 block / 字体未做自动验收；Remotion 使用自己的许可，不是 CC BY 4.0；示例素材为自生成合成 MIDI（CC BY 4.0），不含真实歌曲。
             </p>
           </div>
         </div>

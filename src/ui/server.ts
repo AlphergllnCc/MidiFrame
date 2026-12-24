@@ -59,48 +59,96 @@ function readText(abs: string): string {
 
 function buildPrompt(): string {
   return [
-    "你是一名 AI 编码 Agent，正在接手 MidiFrame（midi-breakdown-kit）——一个 AI-first、完全由 JSON Spec 驱动的音乐拆解视频渲染工具包。",
+    "你是接手 MidiFrame（midi-breakdown-kit）的 AI Agent。这是一个 AI-first、完全由 JSON Spec 驱动的音乐拆解视频工具包：你通过 MCP / CLI / TypeScript API 调用它，不修改组件代码。",
     "",
-    `工具包目录（本次会话由 Studio 服务进程解析；换机器后以你本地目录为准）：${ROOT}`,
-    `项目主页：${REPO_URL}`,
+    "【任务与输入】",
+    "根据我提供的素材产出可复用的 spec，以及封面、静帧、短视频。开始前先盘点输入：.mid（必需）、meta.json（可选：title / artist / album / audio / lyrics）、音频（可选）、文案（可选）。",
+    "缺省数据不要编造：没有 tempo 就用 120 BPM / 4/4 并读 warnings；没有段落、歌词或文案就留空或先问我，绝不虚构。",
     "",
-    "开始前先读：",
-    "1. README.zh-CN.md 或 README.md（安装、Demo、Spec Studio、诚实范围）",
-    "2. docs/AI_USAGE.md（AI 调用指南）；需要时再查 docs/SPEC.md、docs/TOOLS.md、skill/SKILL.md。",
+    "【接入】",
+    "- 主接口：MCP stdio（node dist/mcp/server.js），9 个工具：describe_capabilities、get_schema、validate_spec、resolve_spec、parse_midi、render_cover、render_still、render_video、inspect_frame。",
+    "- 不接 MCP 也能跑：CLI 为 node dist/cli/index.js <tool> ...（stdout 只有一行 JSON）；也可用 TypeScript API（dist/api.js 的 dispatchTool）。",
+    "- 先读 README.zh-CN.md（或 README.md）与 docs/AI_USAGE.md；需要细节再查 docs/SPEC.md、docs/TOOLS.md。",
     "",
-    "环境与入口：",
-    "- 需要 Node.js ≥ 20；没有 node_modules 时先 npm install && npm run build。",
-    "- 主接口：MCP stdio（node dist/mcp/server.js）、机器 CLI（node dist/cli/index.js <tool> ...，stdout 只有一行 JSON）、TypeScript API（dist/api.js）。",
-    "- 人用的 Spec Studio 只是可选预览/调参台（npm run studio）；自动化不需要打开它。",
-    "- 先调用 describe_capabilities 与 get_schema（spec / input / output），再动手。",
+    "【工作流】",
+    "1. describe_capabilities → get_schema（name: spec；必要时查 input / output）→ parse_midi → validate_spec / resolve_spec。",
+    "2. 只通过 JSON Spec 定制：theme、layout、blocks.order、blocks.<id>.{enabled, props, style}、project.copy、rules、motion、output、audio。未知 token 允许透传；null 禁用块、false 关闭、数组整体替换、对象深合并。不要改组件，也不要把缺省值写死进代码。",
+    "3. 渲染顺序：render_cover → render_still → render_video → inspect_frame。一次只跑一个渲染；产物写到 out/。",
+    "4. validate_spec 的报错先修到 valid=true；warnings 必须保留并转述，不得隐瞒。",
     "",
-    "标准工作流：",
-    "describe_capabilities → get_schema → parse_midi（.mid 必需，meta.json 可选；没有 tempo 用 120 BPM/4/4 并看 warnings；不编造段落）→ validate_spec / resolve_spec → render_cover → render_still → render_video → inspect_frame。",
+    "【诚实边界】",
+    "音频混流、4:3 / 竖屏版式、自定义 block / 字体、MP4 + 音频 e2e 未做自动验收；不要声称未验证的能力。真实歌曲、封面、歌词、logo、水印不要引入 demo。",
     "",
-    "硬约束：",
-    "- 所有视觉参数只改 JSON spec：theme、layout、blocks.order、blocks.<id>.{enabled, props, style}、project.copy、rules、motion、output、audio；未知 token 允许并透传；null 禁用块、false 关闭、数组整体替换、对象深合并。",
-    "- 渲染前先 validate_spec / resolve_spec；一次只跑一个 render；产物写到 out/，不要提交 out/、node_modules/、dist/。",
-    "- demo 只用自生成合成 MIDI；不要引入真实歌曲、专辑封面、歌词、品牌 logo 或水印。",
-    "- 本仓库自有内容为 CC BY 4.0；Remotion 使用自己的许可，不属于 CC BY 4.0。",
-    "- 音频混流、4:3/竖屏版式、自定义 block / 字体、真实音频 e2e 未做自动验收；详见 README 的诚实范围。",
-    "",
-    "完成后回报：改了哪些 spec / 文件、产物绝对路径、验收数字（typecheck / test / demo / verify）、任何未达标项。",
+    "【交付】",
+    "返回并解释：改动后的 spec；每个产物 artifacts 的绝对路径、字节与尺寸/时长；metrics（fps、frames、codec）；warnings；未达标项。失败时给出错误码与修复建议。",
   ].join("\n");
 }
 
-function buildMcpConfig(): string {
+function buildMcpConfig(root: string = ROOT): string {
   return JSON.stringify(
     {
       mcpServers: {
         "midi-breakdown-kit": {
           command: "node",
-          args: [path.join(ROOT, "dist", "mcp", "server.js")],
+          args: [path.join(root, "dist", "mcp", "server.js")],
+          cwd: root,
         },
       },
     },
     null,
     2,
   );
+}
+
+/** Shown in the hand-off panel: placeholders keep machine paths out of screenshots and docs. */
+function buildMcpConfigDisplay(): string {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        "midi-breakdown-kit": {
+          command: "node",
+          args: ["<path-to-kit>/dist/mcp/server.js"],
+          cwd: "<path-to-kit>",
+        },
+      },
+    },
+    null,
+    2,
+  );
+}
+
+function buildCliCommands(): string[] {
+  return [
+    "node dist/cli/index.js describe_capabilities",
+    "node dist/cli/index.js validate_spec --spec examples/demo/spec.json",
+    "node dist/cli/index.js parse_midi --midi examples/demo/demo-music.mid --meta examples/demo/meta.json",
+    "node dist/cli/index.js render_cover --spec examples/demo/spec.json --out out/demo/cover.png",
+    "npm run demo   # parse → cover → still → MP4 → inspect 全套",
+  ];
+}
+
+/** Three real commands a host Agent can run immediately after wiring the MCP server or CLI. */
+function buildSelfChecks(): Array<{ id: string; label: string; command: string; expect: string }> {
+  return [
+    {
+      id: "capabilities",
+      label: "工具清单",
+      command: "node dist/cli/index.js describe_capabilities",
+      expect: "ok:true · tools 共 9 个 · blocks 共 7 个",
+    },
+    {
+      id: "schema",
+      label: "Spec Schema",
+      command: "node dist/cli/index.js get_schema --json '{\"name\":\"spec\"}'",
+      expect: "ok:true · 返回 spec 的 JSON Schema（title: spec）",
+    },
+    {
+      id: "demo-midi",
+      label: "解析 Demo MIDI",
+      command: "node dist/cli/index.js parse_midi --midi examples/demo/demo-music.mid --meta examples/demo/meta.json",
+      expect: "ok:true · 5 tracks · 271 notes · 8 bars · 2 sections",
+    },
+  ];
 }
 
 interface BootPreset {
@@ -145,6 +193,9 @@ function buildBoot(): Record<string, any> {
     demo,
     prompt: buildPrompt(),
     mcpConfig: buildMcpConfig(),
+    mcpConfigDisplay: buildMcpConfigDisplay(),
+    cliCommands: buildCliCommands(),
+    selfChecks: buildSelfChecks(),
     guideUrl: "/agent-guide",
     repoUrl: REPO_URL,
     specSchema: loadSchema("spec"),
