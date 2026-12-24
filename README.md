@@ -94,6 +94,8 @@ npm run ui:smoke      # Playwright: three columns, seek/play, accent + playheadX
 
 `MIDI_STUDIO_PORT=4317` changes the port; `MIDI_STUDIO_NO_OPEN=1` prevents auto-opening a browser. The UI smoke needs the Chrome Headless Shell that Remotion downloads on the first render (or `CHROME_PATH`). **Honest scope:** the schema form covers theme, layout/rules and block props in this MVP; motion, output and arbitrary custom tokens are editable through the JSON tab. Uploading a MIDI replaces the preview song for that session; audio mux remains a render-time option, not something the Studio preview plays. The fast smoke clicks **render cover** for real (Remotion → PNG) and checks the MP4 button is wired; the MP4 path itself is exercised by `npm run demo` (674 frames, 22.47 s; see below), not by the 20-second UI smoke.
 
+**From the Windows pack (`midi-breakdown-kit-v0.1.0-studio-win64.zip`):** install Node.js ≥ 20, unzip anywhere writable, then double-click `start.bat`. On first launch it runs `npm install --omit=dev --no-audit --no-fund` (runtime dependencies only, network needed), starts the prebuilt Studio and opens `http://127.0.0.1:4173/`. `START-HERE.txt` gives the same steps. The pack includes full source and prebuilt `dist/`, but **no `node_modules`, Node runtime, Chrome or ffmpeg**; for `npm run demo`, `npm run verify`, `npm run ui:smoke` or source builds run a full `npm install` first.
+
 ## MCP server
 
 Build first (`npm run build`), then point any stdio MCP host at the server. Use an **absolute path on your machine** for `args`; the kit itself stores none.

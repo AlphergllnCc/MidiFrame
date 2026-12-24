@@ -106,6 +106,8 @@ npm run ui:smoke      # Playwright 冒烟：三栏、拖动/播放、主题色�
 
 `MIDI_STUDIO_PORT=4317` 可换端口；`MIDI_STUDIO_NO_OPEN=1` 阻止自动开浏览器。UI 冒烟需要 Remotion 首次渲染下载的 Chrome Headless Shell（或 `CHROME_PATH`）。**诚实范围：** MVP 表单覆盖主题、布局/规则与区块 props；动效、输出与任意自定义 token 用 JSON 标签页编辑。上传 MIDI 会替换当前会话的预览歌曲；音频封装仍是渲染期选项，预览不播放音频。快速冒烟会真的点击**渲染封面**（Remotion → PNG）并检查 MP4 按钮已接通；MP4 本体由 `npm run demo` 实测（674 帧、22.47 秒），不在约 20 秒的 UI 冒烟里重复点。
 
+**从 Windows 便携包（`midi-breakdown-kit-v0.1.0-studio-win64.zip`）启动：** 先装 Node.js ≥ 20，解压到可写目录，双击 `start.bat`。首次启动会执行 `npm install --omit=dev --no-audit --no-fund`（只装运行时依赖，需要联网），随后启动预构建的 Studio 并打开 `http://127.0.0.1:4173/`；`START-HERE.txt` 是同样内容的速览。包内带完整源码与预构建 `dist/`，但**不含 `node_modules`、Node 运行时、Chrome、ffmpeg**；要跑 `npm run demo`、`npm run verify`、`npm run ui:smoke` 或从源码构建，请先执行完整 `npm install`。
+
 ## 30 秒快速上手
 
 需要 **Node.js ≥ 20** 与 npm。`ffmpeg` / `ffprobe` 可选：用于音频封装与视频事实探测；没有 ffprobe 时回退为字节数 / 尺寸信息。
