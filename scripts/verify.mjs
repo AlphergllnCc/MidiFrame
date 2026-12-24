@@ -209,12 +209,13 @@ try {
   const winUserNeedle = ["C:", String.fromCharCode(92), "Users", String.fromCharCode(92)].join("");
   const releaseFiles = [
     "README.md",
+    "README.zh-CN.md",
     "LICENSE",
     "NOTICE.md",
     "package.json",
     "tsconfig.json",
     ".gitignore",
-    ...["docs", "src", "examples", "schemas", "scripts", ".github"].flatMap((d) => (fs.existsSync(path.join(ROOT, d)) ? walk(path.join(ROOT, d)) : [])),
+    ...["docs", "src", "examples", "schemas", "scripts", "skill", ".github"].flatMap((d) => (fs.existsSync(path.join(ROOT, d)) ? walk(path.join(ROOT, d)) : [])),
   ].filter((p) => {
     const abs = path.isAbsolute(p) ? p : path.join(ROOT, p);
     return fs.existsSync(abs) && !/\.(png|jpg|jpeg|webp|mid|mp4|woff2?|ttf|otf)$/i.test(p) && !p.endsWith("package-lock.json");
