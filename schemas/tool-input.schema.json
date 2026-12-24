@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://midi-breakdown-kit.local/schemas/0.1/tool-input.schema.json",
+  "title": "midi-breakdown-kit 0.1 tool input schemas",
+  "description": "Registry of JSON Schemas for every MCP/CLI tool argument object. Each $defs entry is self-contained and is what MCP tools/list advertises as inputSchema.",
+  "type": "object",
+  "properties": {
+    "describe_capabilities": { "$ref": "#/$defs/describe_capabilities" },
+    "get_schema": { "$ref": "#/$defs/get_schema" },
+    "validate_spec": { "$ref": "#/$defs/validate_spec" },
+    "resolve_spec": { "$ref": "#/$defs/resolve_spec" },
+    "parse_midi": { "$ref": "#/$defs/parse_midi" },
+    "render_cover": { "$ref": "#/$defs/render_cover" },
+    "render_still": { "$ref": "#/$defs/render_still" },
+    "render_video": { "$ref": "#/$defs/render_video" },
+    "inspect_frame": { "$ref": "#/$defs/inspect_frame" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "describe_capabilities": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "get_schema": {
+      "type": "object",
+      "properties": {
+        "name": { "enum": ["spec", "input", "output", "all"], "default": "all", "description": "Which schema to return. 'all' returns spec + input + output in one object." },
+        "tool": { "enum": ["describe_capabilities", "get_schema", "validate_spec", "resolve_spec", "parse_midi", "render_cover", "render_still", "render_video", "inspect_frame"], "description": "For name='input': return just this tool's argument schema instead of the registry." }
+      },
+      "additionalProperties": false
+    },
+    "validate_spec": {
+      "type": "object",
+      "properties": {
+        "spec": { "type": "object", "description": "Raw spec object (not yet merged with defaults)." },
+        "specPath": { "type": "string", "description": "Path to a spec JSON file. Used when spec is not passed inline." }
+      },
+      "anyOf": [{ "required": ["spec"] }, { "required": ["specPath"] }],
+      "additionalProperties": false
+    },
+    "resolve_spec": {
+      "type": "object",
+      "properties": {
+        "spec": { "type": "object", "description": "Partial spec. Deep-merged over built-in defaults; arrays replace; block null disables; blocks.<id>.props/style deep-merge." },
+        "specPath": { "type": "string", "description": "Convenience: load a spec JSON file, then merge it over defaults." }
+      },
+      "anyOf": [{ "required": ["spec"] }, { "required": ["specPath"] }],
+      "additionalProperties": false
+    },
+    "parse_midi": {
+      "type": "object",
+      "properties": {
+        "midi": { "type": "string", "description": "Path to a Standard MIDI File (.mid/.midi)." },
+        "midiBase64": { "type": "string", "description": "Base64-encoded Standard MIDI File bytes (alternative to midi path)." },
+        "meta": {
+          "oneOf": [{ "type": "string" }, { "type": "object" }],
+          "description": "Optional meta.json path or inline object: title, artist, album, audio, lyrics[], sections[], tempo, timeSignature, offsetSec."
+        },
+        "out": { "type": "string", "description": "Optional path to write the normalized SongData JSON." }
+      },
+      "anyOf": [{ "required": ["midi"] }, { "required": ["midiBase64"] }],
+      "additionalProperties": false
+    },
+    "render_cover": {
+      "type": "object",
+      "properties": {
+        "spec": { "type": "object", "description": "Inline spec (partial; merged over defaults)." },
+        "specPath": { "type": "string", "description": "Spec file path. Relative assets resolve from its directory (or project.assetBaseDir)." },
+        "song": { "type": "object", "description": "Optional SongData override. If omitted, spec.song is used; cover can render without a song." },
+        "out": { "type": "string", "description": "Output image path (PNG, JPEG or WebP by extension). Relative to cwd." },
+        "entry": { "type": "string", "description": "Advanced: custom Remotion entry module that registers extra blocks and imports the kit Root. Defaults to the built-in dist/render/Root.js." }
+      },
+      "required": ["out"],
+      "anyOf": [{ "required": ["spec"] }, { "required": ["specPath"] }],
+      "additionalProperties": false
+    },
+    "render_still": {
+      "type": "object",
+      "properties": {
+        "spec": { "type": "object" },
+        "specPath": { "type": "string" },
+        "song": { "type": "object", "description": "Optional SongData override. If omitted, spec.song is required." },
+        "out": { "type": "string", "description": "Output image path (PNG, JPEG or WebP by extension). Relative to cwd." },
+        "atSec": { "type": "number", "minimum": 0, "description": "Timeline second to capture. Defaults to output.stillAtSec, else a point inside the MIDI content." },
+        "frame": { "type": "integer", "minimum": 0, "description": "Exact 0-based frame index; overrides atSec." },
+        "entry": { "type": "string", "description": "Advanced: custom Remotion entry module with registerBlock() calls." }
+      },
+      "required": ["out"],
+      "anyOf": [{ "required": ["spec"] }, { "required": ["specPath"] }],
+      "additionalProperties": false
+    },
+    "render_video": {
+      "type": "object",
+      "properties": {
+        "spec": { "type": "object" },
+        "specPath": { "type": "string" },
+        "song": { "type": "object", "description": "Optional SongData override. If omitted, spec.song is required." },
+        "out": { "type": "string", "description": "Output video path (MP4 strongly recommended). Relative to cwd." },
+        "entry": { "type": "string", "description": "Advanced: custom Remotion entry module with registerBlock() calls." }
+      },
+      "required": ["out"],
+      "anyOf": [{ "required": ["spec"] }, { "required": ["specPath"] }],
+      "additionalProperties": false
+    },
+    "inspect_frame": {
+      "type": "object",
+      "properties": {
+        "path": { "type": "string", "description": "Image (PNG/JPEG/WebP/GIF) or video (MP4/WebM/MOV) file to inspect." },
+        "atSec": { "type": "number", "minimum": 0, "description": "For video: timestamp to extract as a frame (with out) and report." },
+        "out": { "type": "string", "description": "For video + atSec: path of a PNG frame to extract. Returned as an artifact." }
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    }
+  }
+}

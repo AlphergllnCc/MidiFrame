@@ -1,0 +1,2404 @@
+{
+  "schemaVersion": "0.1",
+  "durationSec": 18.4615,
+  "tracks": [
+    {
+      "id": "lead-synth",
+      "name": "Lead Synth",
+      "index": 0,
+      "channel": 0,
+      "isDrum": false,
+      "instrument": "lead 1 (square)",
+      "noteCount": 46
+    },
+    {
+      "id": "bass",
+      "name": "Bass",
+      "index": 1,
+      "channel": 1,
+      "isDrum": false,
+      "instrument": "synth bass 1",
+      "noteCount": 40
+    },
+    {
+      "id": "electric-keys",
+      "name": "Electric Keys",
+      "index": 2,
+      "channel": 2,
+      "isDrum": false,
+      "instrument": "electric piano 1",
+      "noteCount": 64
+    },
+    {
+      "id": "pad-strings",
+      "name": "Pad Strings",
+      "index": 3,
+      "channel": 3,
+      "isDrum": false,
+      "instrument": "string ensemble 1",
+      "noteCount": 20
+    },
+    {
+      "id": "drum-kit",
+      "name": "Drum Kit",
+      "index": 4,
+      "channel": 9,
+      "isDrum": true,
+      "instrument": "standard kit",
+      "noteCount": 101
+    }
+  ],
+  "notes": [
+    {
+      "trackId": "lead-synth",
+      "midi": 76,
+      "time": 0,
+      "duration": 0.2885,
+      "velocity": 0.858,
+      "name": "E5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 57,
+      "time": 0,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "A3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 49,
+      "time": 0,
+      "duration": 0.8654,
+      "velocity": 0.614,
+      "name": "C#3"
+    },
+    {
+      "trackId": "bass",
+      "midi": 45,
+      "time": 0,
+      "duration": 0.7212,
+      "velocity": 0.898,
+      "name": "A2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 0,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 0,
+      "duration": 0.1442,
+      "velocity": 0.945,
+      "name": "C2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 74,
+      "time": 0.2885,
+      "duration": 0.2885,
+      "velocity": 0.717,
+      "name": "D5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 0.2885,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "C4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 0.2885,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 72,
+      "time": 0.5769,
+      "duration": 0.5192,
+      "velocity": 0.858,
+      "name": "C5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 64,
+      "time": 0.5769,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "E4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 0.5769,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 0.5769,
+      "duration": 0.1442,
+      "velocity": 0.835,
+      "name": "D2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 0.8654,
+      "duration": 0.4327,
+      "velocity": 0.63,
+      "name": "C4"
+    },
+    {
+      "trackId": "bass",
+      "midi": 45,
+      "time": 0.8654,
+      "duration": 0.2596,
+      "velocity": 0.717,
+      "name": "A2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 0.8654,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 69,
+      "time": 1.1538,
+      "duration": 0.2596,
+      "velocity": 0.732,
+      "name": "A4"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 57,
+      "time": 1.1538,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "A3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 1.1538,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 1.1538,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "C2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 57,
+      "time": 1.2981,
+      "duration": 0.1442,
+      "velocity": 0.614,
+      "name": "A3"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 72,
+      "time": 1.4423,
+      "duration": 0.2596,
+      "velocity": 0.795,
+      "name": "C5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 64,
+      "time": 1.4423,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "E4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 1.4423,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 45,
+      "time": 1.5865,
+      "duration": 0.4327,
+      "velocity": 0.819,
+      "name": "A2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 76,
+      "time": 1.7308,
+      "duration": 0.2596,
+      "velocity": 0.898,
+      "name": "E5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 1.7308,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "C4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 1.7308,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 1.7308,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "D2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 74,
+      "time": 2.0192,
+      "duration": 0.2428,
+      "velocity": 0.717,
+      "name": "D5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 64,
+      "time": 2.0192,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "E4"
+    },
+    {
+      "trackId": "bass",
+      "midi": 52,
+      "time": 2.0192,
+      "duration": 0.2428,
+      "velocity": 0.654,
+      "name": "E3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 2.0192,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 69,
+      "time": 2.3077,
+      "duration": 0.5192,
+      "velocity": 0.819,
+      "name": "A4"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 57,
+      "time": 2.3077,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "A3"
+    },
+    {
+      "trackId": "bass",
+      "midi": 45,
+      "time": 2.3077,
+      "duration": 0.7212,
+      "velocity": 0.898,
+      "name": "A2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 2.3077,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 2.3077,
+      "duration": 0.1442,
+      "velocity": 0.945,
+      "name": "C2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 2.5962,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "C4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 2.5962,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 72,
+      "time": 2.8846,
+      "duration": 0.2596,
+      "velocity": 0.717,
+      "name": "C5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 64,
+      "time": 2.8846,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "E4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 2.8846,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 2.8846,
+      "duration": 0.1442,
+      "velocity": 0.835,
+      "name": "D2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 74,
+      "time": 3.1731,
+      "duration": 0.2596,
+      "velocity": 0.795,
+      "name": "D5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 3.1731,
+      "duration": 0.4327,
+      "velocity": 0.63,
+      "name": "C4"
+    },
+    {
+      "trackId": "bass",
+      "midi": 45,
+      "time": 3.1731,
+      "duration": 0.2596,
+      "velocity": 0.717,
+      "name": "A2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 3.1731,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 76,
+      "time": 3.4615,
+      "duration": 0.5192,
+      "velocity": 0.898,
+      "name": "E5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 69,
+      "time": 3.4615,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "A4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 3.4615,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 3.4615,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "C2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 57,
+      "time": 3.6058,
+      "duration": 0.1442,
+      "velocity": 0.614,
+      "name": "A3"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 64,
+      "time": 3.75,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "E4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 3.75,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 45,
+      "time": 3.8942,
+      "duration": 0.4327,
+      "velocity": 0.819,
+      "name": "A2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 74,
+      "time": 4.0385,
+      "duration": 0.2428,
+      "velocity": 0.717,
+      "name": "D5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 4.0385,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "C4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 4.0385,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 4.0385,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "D2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 72,
+      "time": 4.3269,
+      "duration": 0.2428,
+      "velocity": 0.717,
+      "name": "C5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 64,
+      "time": 4.3269,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "E4"
+    },
+    {
+      "trackId": "bass",
+      "midi": 57,
+      "time": 4.3269,
+      "duration": 0.2428,
+      "velocity": 0.654,
+      "name": "A3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 46,
+      "time": 4.3269,
+      "duration": 0.2596,
+      "velocity": 0.575,
+      "name": "A#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 69,
+      "time": 4.6154,
+      "duration": 0.2885,
+      "velocity": 0.819,
+      "name": "A4"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 53,
+      "time": 4.6154,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "F3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 4.6154,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 41,
+      "time": 4.6154,
+      "duration": 0.7212,
+      "velocity": 0.898,
+      "name": "F2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 4.6154,
+      "duration": 0.1442,
+      "velocity": 0.945,
+      "name": "C2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 72,
+      "time": 4.9038,
+      "duration": 0.2885,
+      "velocity": 0.756,
+      "name": "C5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 57,
+      "time": 4.9038,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "A3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 4.9038,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 77,
+      "time": 5.1923,
+      "duration": 0.5192,
+      "velocity": 0.913,
+      "name": "F5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 5.1923,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "C4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 5.1923,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 5.1923,
+      "duration": 0.1442,
+      "velocity": 0.835,
+      "name": "D2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 57,
+      "time": 5.4808,
+      "duration": 0.4327,
+      "velocity": 0.63,
+      "name": "A3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 5.4808,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 41,
+      "time": 5.4808,
+      "duration": 0.2596,
+      "velocity": 0.717,
+      "name": "F2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 76,
+      "time": 5.7692,
+      "duration": 0.2596,
+      "velocity": 0.795,
+      "name": "E5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 65,
+      "time": 5.7692,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "F4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 5.7692,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 5.7692,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "C2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 53,
+      "time": 5.9135,
+      "duration": 0.1442,
+      "velocity": 0.614,
+      "name": "F3"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 72,
+      "time": 6.0577,
+      "duration": 0.2596,
+      "velocity": 0.732,
+      "name": "C5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 6.0577,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "C4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 6.0577,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 41,
+      "time": 6.2019,
+      "duration": 0.4327,
+      "velocity": 0.819,
+      "name": "F2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 69,
+      "time": 6.3462,
+      "duration": 0.5192,
+      "velocity": 0.835,
+      "name": "A4"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 57,
+      "time": 6.3462,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "A3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 6.3462,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 6.3462,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "D2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 6.6346,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "C4"
+    },
+    {
+      "trackId": "bass",
+      "midi": 48,
+      "time": 6.6346,
+      "duration": 0.2428,
+      "velocity": 0.654,
+      "name": "C3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 6.6346,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 72,
+      "time": 6.9231,
+      "duration": 0.5192,
+      "velocity": 0.819,
+      "name": "C5"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 64,
+      "time": 6.9231,
+      "duration": 2.25,
+      "velocity": 0.417,
+      "name": "E4"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 60,
+      "time": 6.9231,
+      "duration": 2.25,
+      "velocity": 0.417,
+      "name": "C4"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 57,
+      "time": 6.9231,
+      "duration": 2.25,
+      "velocity": 0.417,
+      "name": "A3"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 53,
+      "time": 6.9231,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "F3"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 53,
+      "time": 6.9231,
+      "duration": 2.25,
+      "velocity": 0.417,
+      "name": "F3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 6.9231,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 41,
+      "time": 6.9231,
+      "duration": 0.7212,
+      "velocity": 0.898,
+      "name": "F2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 6.9231,
+      "duration": 0.1442,
+      "velocity": 0.945,
+      "name": "C2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 57,
+      "time": 7.2115,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "A3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 7.2115,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 74,
+      "time": 7.5,
+      "duration": 0.2596,
+      "velocity": 0.717,
+      "name": "D5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 7.5,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "C4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 7.5,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 7.5,
+      "duration": 0.1442,
+      "velocity": 0.835,
+      "name": "D2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 76,
+      "time": 7.7885,
+      "duration": 0.2596,
+      "velocity": 0.819,
+      "name": "E5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 57,
+      "time": 7.7885,
+      "duration": 0.4327,
+      "velocity": 0.63,
+      "name": "A3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 7.7885,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 41,
+      "time": 7.7885,
+      "duration": 0.2596,
+      "velocity": 0.717,
+      "name": "F2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 77,
+      "time": 8.0769,
+      "duration": 0.5192,
+      "velocity": 0.898,
+      "name": "F5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 64,
+      "time": 8.0769,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "E4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 8.0769,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 8.0769,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "C2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 53,
+      "time": 8.2212,
+      "duration": 0.1442,
+      "velocity": 0.614,
+      "name": "F3"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 8.3654,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "C4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 8.3654,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 41,
+      "time": 8.5096,
+      "duration": 0.4327,
+      "velocity": 0.819,
+      "name": "F2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 76,
+      "time": 8.6538,
+      "duration": 0.5192,
+      "velocity": 0.78,
+      "name": "E5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 57,
+      "time": 8.6538,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "A3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 8.6538,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 8.6538,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "D2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 8.9423,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "C4"
+    },
+    {
+      "trackId": "bass",
+      "midi": 53,
+      "time": 8.9423,
+      "duration": 0.2428,
+      "velocity": 0.654,
+      "name": "F3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 46,
+      "time": 8.9423,
+      "duration": 0.2596,
+      "velocity": 0.575,
+      "name": "A#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 8.9423,
+      "duration": 0.1154,
+      "velocity": 0.717,
+      "name": "C2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 79,
+      "time": 9.2308,
+      "duration": 0.2596,
+      "velocity": 0.945,
+      "name": "G5"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 64,
+      "time": 9.2308,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "E4"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 60,
+      "time": 9.2308,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "C4"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 55,
+      "time": 9.2308,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "G3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 49,
+      "time": 9.2308,
+      "duration": 0.8654,
+      "velocity": 0.614,
+      "name": "C#3"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 48,
+      "time": 9.2308,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "C3"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 48,
+      "time": 9.2308,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "C3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 9.2308,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 36,
+      "time": 9.2308,
+      "duration": 0.7212,
+      "velocity": 0.898,
+      "name": "C2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 9.2308,
+      "duration": 0.1442,
+      "velocity": 0.945,
+      "name": "C2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 76,
+      "time": 9.5192,
+      "duration": 0.2596,
+      "velocity": 0.795,
+      "name": "E5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 55,
+      "time": 9.5192,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "G3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 9.5192,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 72,
+      "time": 9.8077,
+      "duration": 0.5192,
+      "velocity": 0.858,
+      "name": "C5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 9.8077,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "C4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 9.8077,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 9.8077,
+      "duration": 0.1442,
+      "velocity": 0.835,
+      "name": "D2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 55,
+      "time": 10.0962,
+      "duration": 0.4327,
+      "velocity": 0.63,
+      "name": "G3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 10.0962,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 36,
+      "time": 10.0962,
+      "duration": 0.2596,
+      "velocity": 0.717,
+      "name": "C2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 76,
+      "time": 10.3846,
+      "duration": 0.2596,
+      "velocity": 0.819,
+      "name": "E5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 64,
+      "time": 10.3846,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "E4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 10.3846,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 10.3846,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "C2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 48,
+      "time": 10.5288,
+      "duration": 0.1442,
+      "velocity": 0.614,
+      "name": "C3"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 79,
+      "time": 10.6731,
+      "duration": 0.2596,
+      "velocity": 0.898,
+      "name": "G5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 10.6731,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "C4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 10.6731,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 36,
+      "time": 10.8173,
+      "duration": 0.4327,
+      "velocity": 0.819,
+      "name": "C2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 81,
+      "time": 10.9615,
+      "duration": 0.2596,
+      "velocity": 0.937,
+      "name": "A5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 55,
+      "time": 10.9615,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "G3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 10.9615,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 10.9615,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "D2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 79,
+      "time": 11.25,
+      "duration": 0.2428,
+      "velocity": 0.819,
+      "name": "G5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 60,
+      "time": 11.25,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "C4"
+    },
+    {
+      "trackId": "bass",
+      "midi": 43,
+      "time": 11.25,
+      "duration": 0.2428,
+      "velocity": 0.654,
+      "name": "G2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 11.25,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 76,
+      "time": 11.5385,
+      "duration": 0.5192,
+      "velocity": 0.858,
+      "name": "E5"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 64,
+      "time": 11.5385,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "E4"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 59,
+      "time": 11.5385,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "B3"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 55,
+      "time": 11.5385,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "G3"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 48,
+      "time": 11.5385,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "C3"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 48,
+      "time": 11.5385,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "C3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 11.5385,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 36,
+      "time": 11.5385,
+      "duration": 0.7212,
+      "velocity": 0.898,
+      "name": "C2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 11.5385,
+      "duration": 0.1442,
+      "velocity": 0.945,
+      "name": "C2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 55,
+      "time": 11.8269,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "G3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 11.8269,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 74,
+      "time": 12.1154,
+      "duration": 0.2596,
+      "velocity": 0.732,
+      "name": "D5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 59,
+      "time": 12.1154,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "B3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 12.1154,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 12.1154,
+      "duration": 0.1442,
+      "velocity": 0.835,
+      "name": "D2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 72,
+      "time": 12.4038,
+      "duration": 0.2596,
+      "velocity": 0.78,
+      "name": "C5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 55,
+      "time": 12.4038,
+      "duration": 0.4327,
+      "velocity": 0.63,
+      "name": "G3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 12.4038,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 36,
+      "time": 12.4038,
+      "duration": 0.2596,
+      "velocity": 0.717,
+      "name": "C2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 71,
+      "time": 12.6923,
+      "duration": 0.8077,
+      "velocity": 0.835,
+      "name": "B4"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 64,
+      "time": 12.6923,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "E4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 12.6923,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 12.6923,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "C2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 48,
+      "time": 12.8365,
+      "duration": 0.1442,
+      "velocity": 0.614,
+      "name": "C3"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 59,
+      "time": 12.9808,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "B3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 12.9808,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 36,
+      "time": 13.125,
+      "duration": 0.4327,
+      "velocity": 0.819,
+      "name": "C2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 55,
+      "time": 13.2692,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "G3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 13.2692,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 13.2692,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "D2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 72,
+      "time": 13.5577,
+      "duration": 0.2428,
+      "velocity": 0.732,
+      "name": "C5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 59,
+      "time": 13.5577,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "B3"
+    },
+    {
+      "trackId": "bass",
+      "midi": 48,
+      "time": 13.5577,
+      "duration": 0.2428,
+      "velocity": 0.654,
+      "name": "C3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 46,
+      "time": 13.5577,
+      "duration": 0.2596,
+      "velocity": 0.575,
+      "name": "A#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 74,
+      "time": 13.8462,
+      "duration": 0.2596,
+      "velocity": 0.858,
+      "name": "D5"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 67,
+      "time": 13.8462,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "G4"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 62,
+      "time": 13.8462,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "D4"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 59,
+      "time": 13.8462,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "B3"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 55,
+      "time": 13.8462,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "G3"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 55,
+      "time": 13.8462,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "G3"
+    },
+    {
+      "trackId": "bass",
+      "midi": 43,
+      "time": 13.8462,
+      "duration": 0.7212,
+      "velocity": 0.898,
+      "name": "G2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 13.8462,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 13.8462,
+      "duration": 0.1442,
+      "velocity": 0.945,
+      "name": "C2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 79,
+      "time": 14.1346,
+      "duration": 0.2596,
+      "velocity": 0.898,
+      "name": "G5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 59,
+      "time": 14.1346,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "B3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 14.1346,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 83,
+      "time": 14.4231,
+      "duration": 0.5192,
+      "velocity": 0.953,
+      "name": "B5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 62,
+      "time": 14.4231,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "D4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 14.4231,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 14.4231,
+      "duration": 0.1442,
+      "velocity": 0.835,
+      "name": "D2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 59,
+      "time": 14.7115,
+      "duration": 0.4327,
+      "velocity": 0.63,
+      "name": "B3"
+    },
+    {
+      "trackId": "bass",
+      "midi": 43,
+      "time": 14.7115,
+      "duration": 0.2596,
+      "velocity": 0.717,
+      "name": "G2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 14.7115,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 81,
+      "time": 15,
+      "duration": 0.2596,
+      "velocity": 0.858,
+      "name": "A5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 67,
+      "time": 15,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "G4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 15,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 15,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "C2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 55,
+      "time": 15.1442,
+      "duration": 0.1442,
+      "velocity": 0.614,
+      "name": "G3"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 79,
+      "time": 15.2885,
+      "duration": 0.2596,
+      "velocity": 0.795,
+      "name": "G5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 62,
+      "time": 15.2885,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "D4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 15.2885,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 43,
+      "time": 15.4327,
+      "duration": 0.4327,
+      "velocity": 0.819,
+      "name": "G2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 76,
+      "time": 15.5769,
+      "duration": 0.2596,
+      "velocity": 0.819,
+      "name": "E5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 59,
+      "time": 15.5769,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "B3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 15.5769,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 38,
+      "time": 15.5769,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "D2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 74,
+      "time": 15.8654,
+      "duration": 0.2428,
+      "velocity": 0.732,
+      "name": "D5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 62,
+      "time": 15.8654,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "D4"
+    },
+    {
+      "trackId": "bass",
+      "midi": 50,
+      "time": 15.8654,
+      "duration": 0.2428,
+      "velocity": 0.654,
+      "name": "D3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 15.8654,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 79,
+      "time": 16.1538,
+      "duration": 0.8077,
+      "velocity": 0.898,
+      "name": "G5"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 67,
+      "time": 16.1538,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "G4"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 62,
+      "time": 16.1538,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "D4"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 59,
+      "time": 16.1538,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "B3"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 55,
+      "time": 16.1538,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "G3"
+    },
+    {
+      "trackId": "pad-strings",
+      "midi": 55,
+      "time": 16.1538,
+      "duration": 2.25,
+      "velocity": 0.52,
+      "name": "G3"
+    },
+    {
+      "trackId": "bass",
+      "midi": 43,
+      "time": 16.1538,
+      "duration": 0.7212,
+      "velocity": 0.898,
+      "name": "G2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 16.1538,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 16.1538,
+      "duration": 0.1442,
+      "velocity": 0.945,
+      "name": "C2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 59,
+      "time": 16.4423,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "B3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 16.4423,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 62,
+      "time": 16.7308,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "D4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 16.7308,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 59,
+      "time": 17.0192,
+      "duration": 0.4327,
+      "velocity": 0.63,
+      "name": "B3"
+    },
+    {
+      "trackId": "bass",
+      "midi": 43,
+      "time": 17.0192,
+      "duration": 0.2596,
+      "velocity": 0.717,
+      "name": "G2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 17.0192,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 76,
+      "time": 17.3077,
+      "duration": 0.5192,
+      "velocity": 0.819,
+      "name": "E5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 67,
+      "time": 17.3077,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "G4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 17.3077,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 17.3077,
+      "duration": 0.1442,
+      "velocity": 0.874,
+      "name": "C2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 55,
+      "time": 17.4519,
+      "duration": 0.1442,
+      "velocity": 0.614,
+      "name": "G3"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 62,
+      "time": 17.5962,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "D4"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 17.5962,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "bass",
+      "midi": 43,
+      "time": 17.7404,
+      "duration": 0.4327,
+      "velocity": 0.819,
+      "name": "G2"
+    },
+    {
+      "trackId": "lead-synth",
+      "midi": 72,
+      "time": 17.8846,
+      "duration": 0.5192,
+      "velocity": 0.858,
+      "name": "C5"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 59,
+      "time": 17.8846,
+      "duration": 0.2428,
+      "velocity": 0.543,
+      "name": "B3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 17.8846,
+      "duration": 0.1154,
+      "velocity": 0.575,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 41,
+      "time": 17.8846,
+      "duration": 0.1442,
+      "velocity": 0.78,
+      "name": "F2"
+    },
+    {
+      "trackId": "electric-keys",
+      "midi": 62,
+      "time": 18.1731,
+      "duration": 0.2428,
+      "velocity": 0.63,
+      "name": "D4"
+    },
+    {
+      "trackId": "bass",
+      "midi": 55,
+      "time": 18.1731,
+      "duration": 0.2428,
+      "velocity": 0.654,
+      "name": "G3"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 43,
+      "time": 18.1731,
+      "duration": 0.1442,
+      "velocity": 0.819,
+      "name": "G2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 42,
+      "time": 18.1731,
+      "duration": 0.1154,
+      "velocity": 0.496,
+      "name": "F#2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 36,
+      "time": 18.1731,
+      "duration": 0.1154,
+      "velocity": 0.717,
+      "name": "C2"
+    },
+    {
+      "trackId": "drum-kit",
+      "midi": 45,
+      "time": 18.3173,
+      "duration": 0.1274,
+      "velocity": 0.732,
+      "name": "A2"
+    }
+  ],
+  "bars": [
+    {
+      "index": 0,
+      "startSec": 0,
+      "endSec": 2.3077,
+      "beats": 4,
+      "beatUnit": 4,
+      "bpm": 104,
+      "beatStartsSec": [
+        0,
+        0.5769,
+        1.1538,
+        1.7308
+      ]
+    },
+    {
+      "index": 1,
+      "startSec": 2.3077,
+      "endSec": 4.6154,
+      "beats": 4,
+      "beatUnit": 4,
+      "bpm": 104,
+      "beatStartsSec": [
+        2.3077,
+        2.8846,
+        3.4615,
+        4.0385
+      ]
+    },
+    {
+      "index": 2,
+      "startSec": 4.6154,
+      "endSec": 6.9231,
+      "beats": 4,
+      "beatUnit": 4,
+      "bpm": 104,
+      "beatStartsSec": [
+        4.6154,
+        5.1923,
+        5.7692,
+        6.3462
+      ]
+    },
+    {
+      "index": 3,
+      "startSec": 6.9231,
+      "endSec": 9.2308,
+      "beats": 4,
+      "beatUnit": 4,
+      "bpm": 104,
+      "beatStartsSec": [
+        6.9231,
+        7.5,
+        8.0769,
+        8.6538
+      ]
+    },
+    {
+      "index": 4,
+      "startSec": 9.2308,
+      "endSec": 11.5385,
+      "beats": 4,
+      "beatUnit": 4,
+      "bpm": 104,
+      "beatStartsSec": [
+        9.2308,
+        9.8077,
+        10.3846,
+        10.9615
+      ]
+    },
+    {
+      "index": 5,
+      "startSec": 11.5385,
+      "endSec": 13.8462,
+      "beats": 4,
+      "beatUnit": 4,
+      "bpm": 104,
+      "beatStartsSec": [
+        11.5385,
+        12.1154,
+        12.6923,
+        13.2692
+      ]
+    },
+    {
+      "index": 6,
+      "startSec": 13.8462,
+      "endSec": 16.1538,
+      "beats": 4,
+      "beatUnit": 4,
+      "bpm": 104,
+      "beatStartsSec": [
+        13.8462,
+        14.4231,
+        15,
+        15.5769
+      ]
+    },
+    {
+      "index": 7,
+      "startSec": 16.1538,
+      "endSec": 18.4615,
+      "beats": 4,
+      "beatUnit": 4,
+      "bpm": 104,
+      "beatStartsSec": [
+        16.1538,
+        16.7308,
+        17.3077,
+        17.8846
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "label": "A · OPEN",
+      "startBar": 0,
+      "endBar": 3,
+      "startSec": 0,
+      "endSec": 9.2308,
+      "source": "meta"
+    },
+    {
+      "label": "B · LIFT",
+      "startBar": 4,
+      "endBar": 7,
+      "startSec": 9.2308,
+      "endSec": 18.4615,
+      "source": "meta"
+    }
+  ],
+  "lyrics": [
+    {
+      "startSec": 0.3,
+      "endSec": 4.35,
+      "text": "四件乐器，八个合成小节",
+      "translation": "Four instruments, eight synthetic bars."
+    },
+    {
+      "startSec": 4.9,
+      "endSec": 8.95,
+      "text": "铺底慢慢进来，像换了一层光",
+      "translation": "Then the pad arrives, as if the light changed."
+    },
+    {
+      "startSec": 9.5,
+      "endSec": 13.55,
+      "text": "换和弦，让音色自己说话",
+      "translation": "Chords turn; let the colors do the talking."
+    },
+    {
+      "startSec": 14,
+      "endSec": 17.8,
+      "text": "每一帧，都只来自一份 spec",
+      "translation": "Every frame comes from one spec, nothing else."
+    }
+  ],
+  "audio": null,
+  "meta": {
+    "title": "Eight-Bar Study in C",
+    "artist": "Demo Synth Quartet",
+    "album": "CC BY 4.0 Study No. 1"
+  },
+  "tempo": {
+    "initialBpm": 104,
+    "changes": [
+      {
+        "tick": 0,
+        "timeSec": 0,
+        "bpm": 104
+      }
+    ]
+  },
+  "source": {
+    "format": "midi",
+    "ppq": 480,
+    "rawTrackCount": 5,
+    "keptTrackCount": 5,
+    "noteCount": 271,
+    "markerCount": 0,
+    "metaApplied": true
+  }
+}

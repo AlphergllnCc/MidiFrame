@@ -1,0 +1,540 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://midi-breakdown-kit.local/schemas/0.1/spec.schema.json",
+  "title": "midi-breakdown-kit Spec 0.1",
+  "description": "AI-first, fully spec-driven music breakdown video. Every visual value is supplied by this document. Objects deep-merge, arrays replace, null disables a block (or field where allowed), false switches a feature off, unknown theme tokens are allowed and passed through.",
+  "type": "object",
+  "required": ["schemaVersion", "project", "theme", "layout", "blocks"],
+  "additionalProperties": true,
+  "properties": {
+    "schemaVersion": { "const": "0.1" },
+    "project": { "$ref": "#/$defs/project" },
+    "theme": { "$ref": "#/$defs/theme" },
+    "layout": { "$ref": "#/$defs/layout" },
+    "blocks": { "$ref": "#/$defs/blocks" },
+    "rules": { "$ref": "#/$defs/rules" },
+    "motion": { "$ref": "#/$defs/motion" },
+    "output": { "$ref": "#/$defs/output" },
+    "audio": { "oneOf": [{ "type": "null" }, { "type": "string" }, { "$ref": "#/$defs/audioOut" }] },
+    "song": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/song" }] }
+  },
+  "$defs": {
+    "nonEmptyString": { "type": "string", "minLength": 1 },
+    "cssStyle": {
+      "type": "object",
+      "description": "CSS-like inline style object. Values are emitted as inline styles on the block root after the built-in style, so they win. camelCase keys; numbers are treated as px where React does so.",
+      "additionalProperties": true
+    },
+    "copy": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "brand": { "type": ["string", "null"] },
+        "kicker": { "type": ["string", "null"] },
+        "paragraphs": { "type": ["array", "null"], "items": { "type": "string" } },
+        "quote": { "type": ["string", "null"] },
+        "endTitle": { "type": ["string", "null"] },
+        "endParagraphs": { "type": ["array", "null"], "items": { "type": "string" } },
+        "footer": { "type": ["string", "null"] },
+        "footerRight": { "type": ["string", "null"] },
+        "instrumentalNote": { "type": ["string", "null"] },
+        "lyricsLabel": { "type": ["string", "null"] }
+      }
+    },
+    "project": {
+      "type": "object",
+      "required": ["id", "title", "artist"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/nonEmptyString" },
+        "title": { "type": "string" },
+        "artist": { "type": "string" },
+        "album": { "type": "string" },
+        "meta": { "type": "array", "items": { "type": "string" } },
+        "copy": { "$ref": "#/$defs/copy" },
+        "assetBaseDir": { "type": ["string", "null"], "description": "Directory for relative asset references. Defaults to the directory of specPath, then cwd." }
+      }
+    },
+    "fontSpec": {
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "required": ["family"],
+          "additionalProperties": true,
+          "properties": {
+            "family": { "type": "string" },
+            "src": { "type": ["string", "null"], "description": "Local font file path or data:/http(s): URL. Local files are inlined as data URLs at render time." },
+            "weight": { "type": ["number", "string"] },
+            "style": { "type": "string" },
+            "format": { "type": "string" },
+            "display": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "theme": {
+      "type": "object",
+      "description": "Arbitrary token maps. Unknown token groups/names are allowed and passed through. Components only read tokens; default values live in src/spec/defaults.ts.",
+      "additionalProperties": true,
+      "properties": {
+        "colors": { "type": "object", "additionalProperties": { "type": "string" } },
+        "fonts": { "type": "object", "additionalProperties": { "$ref": "#/$defs/fontSpec" } },
+        "fontWeights": { "type": "object", "additionalProperties": { "type": ["number", "string"] } },
+        "spacing": { "type": "object", "additionalProperties": { "type": ["number", "string"] } },
+        "alpha": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 } },
+        "textures": { "type": "object", "additionalProperties": { "type": "string" } },
+        "radii": { "type": "object", "additionalProperties": { "type": ["number", "string"] } },
+        "shadows": { "type": "object", "additionalProperties": { "type": "string" } },
+        "tracks": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "rect": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "top": { "type": "number", "minimum": 0 },
+        "right": { "type": "number", "minimum": 0 },
+        "bottom": { "type": "number", "minimum": 0 },
+        "left": { "type": "number", "minimum": 0 }
+      }
+    },
+    "coverLayout": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "align": { "enum": ["left", "center", "right"] },
+        "contentTop": { "type": "number", "minimum": 0 },
+        "textWidth": { "type": "number", "minimum": 120 },
+        "bodyWidth": { "type": "number", "minimum": 120 },
+        "titleSize": { "type": "number", "minimum": 16 },
+        "titleGap": { "type": "number", "minimum": 0 },
+        "kickerSize": { "type": "number", "minimum": 6 },
+        "kickerGap": { "type": "number", "minimum": 0 },
+        "kickerTracking": { "type": "number", "minimum": 0 },
+        "artistSize": { "type": "number", "minimum": 6 },
+        "artistGap": { "type": "number", "minimum": 0 },
+        "ruleGap": { "type": "number", "minimum": 0 },
+        "metaGap": { "type": "number", "minimum": 0 },
+        "bodyGap": { "type": "number", "minimum": 0 },
+        "bodySize": { "type": "number", "minimum": 6 },
+        "bodyLineHeight": { "type": "number", "minimum": 0.5 },
+        "paraGap": { "type": "number", "minimum": 0 },
+        "quoteGap": { "type": "number", "minimum": 0 },
+        "quoteSize": { "type": "number", "minimum": 6 },
+        "accentBarWidth": { "type": "number", "minimum": 0 },
+        "accentInsetTop": { "type": "number", "minimum": 0 },
+        "accentInsetBottom": { "type": "number", "minimum": 0 },
+        "accentFontSize": { "type": "number", "minimum": 6 },
+        "accentTracking": { "type": "number", "minimum": 0 },
+        "logoWidth": { "type": "number", "minimum": 4 },
+        "logoInset": { "type": "number", "minimum": 0 }
+      }
+    },
+    "endCardLayout": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "titleSize": { "type": "number", "minimum": 16 },
+        "titleGap": { "type": "number", "minimum": 0 },
+        "kickerSize": { "type": "number", "minimum": 6 },
+        "kickerGap": { "type": "number", "minimum": 0 },
+        "kickerTracking": { "type": "number", "minimum": 0 },
+        "artistSize": { "type": "number", "minimum": 6 },
+        "bodySize": { "type": "number", "minimum": 6 },
+        "bodyLineHeight": { "type": "number", "minimum": 0.5 },
+        "bodyWidth": { "type": "number", "minimum": 120 },
+        "paraGap": { "type": "number", "minimum": 0 },
+        "footerSize": { "type": "number", "minimum": 6 },
+        "footerGap": { "type": "number", "minimum": 0 },
+        "logoWidth": { "type": "number", "minimum": 4 }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "width": { "type": "integer", "minimum": 320, "maximum": 7680 },
+        "height": { "type": "integer", "minimum": 240, "maximum": 4320 },
+        "fps": { "type": "number", "exclusiveMinimum": 0, "maximum": 120 },
+        "margin": { "$ref": "#/$defs/rect" },
+        "safeArea": { "$ref": "#/$defs/rect" },
+        "columns": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "left": { "type": "number", "minimum": 0 },
+            "right": { "type": "number", "minimum": 0 },
+            "gap": { "type": "number", "minimum": 0 }
+          }
+        },
+        "rowHeight": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "header": { "type": "number", "minimum": 0 },
+            "footer": { "type": "number", "minimum": 0 },
+            "laneGap": { "type": "number", "minimum": 0 },
+            "laneMin": { "type": "number", "minimum": 0 },
+            "transitionSec": { "type": "number", "minimum": 0 }
+          }
+        },
+        "gaps": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "block": { "type": "number", "minimum": 0 },
+            "inline": { "type": "number", "minimum": 0 },
+            "lyricNext": { "type": "number", "minimum": 0 }
+          }
+        },
+        "page": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "width": { "type": "number", "minimum": 200 },
+            "labelWidth": { "type": "number", "minimum": 0 },
+            "paddingX": { "type": "number", "minimum": 0 },
+            "paddingY": { "type": "number", "minimum": 0 },
+            "noteHeight": { "type": "number", "minimum": 2 },
+            "axisWidth": { "type": "number", "minimum": 0 },
+            "cornerRadius": { "type": ["number", "string"] },
+            "barNumberHeight": { "type": "number", "minimum": 0 }
+          }
+        },
+        "cover": { "$ref": "#/$defs/coverLayout" },
+        "endCard": { "$ref": "#/$defs/endCardLayout" }
+      }
+    },
+    "background": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "image": { "type": ["string", "null"] },
+        "color": { "type": ["string", "null"] },
+        "fit": { "enum": ["cover", "contain", "fill"] },
+        "position": { "type": "string" },
+        "overlay": { "type": ["string", "null"] },
+        "overlayOpacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "logoSrc": {
+      "type": "object",
+      "required": ["src"],
+      "additionalProperties": true,
+      "properties": {
+        "src": { "$ref": "#/$defs/nonEmptyString" },
+        "position": { "enum": ["top-left", "top-right", "bottom-left", "bottom-right"] },
+        "width": { "type": "number", "minimum": 4 },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "coverProps": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "kicker": { "type": ["string", "null"] },
+        "title": { "type": ["string", "null"] },
+        "artist": { "type": ["string", "null"] },
+        "album": { "type": ["string", "null"] },
+        "meta": { "type": ["array", "null"], "items": { "type": "string" } },
+        "paragraphs": { "type": ["array", "null"], "items": { "type": "string" } },
+        "quote": { "type": ["string", "null"] },
+        "background": { "$ref": "#/$defs/background" },
+        "logo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/logoSrc" }] },
+        "accentBar": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "side": { "enum": ["left", "right"] },
+            "text": { "type": ["string", "null"] }
+          }
+        }
+      }
+    },
+    "headerProps": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "brand": { "type": ["string", "null"] },
+        "logo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/logoSrc" }] },
+        "showBrand": { "type": "boolean" },
+        "showSection": { "type": "boolean" },
+        "showTempo": { "type": "boolean" },
+        "showMeter": { "type": "boolean" },
+        "showBarCounter": { "type": "boolean" },
+        "showClock": { "type": "boolean" },
+        "showProgress": { "type": "boolean" },
+        "labels": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "bpm": { "type": "string" },
+            "bars": { "type": "string" },
+            "section": { "type": "string" }
+          }
+        }
+      }
+    },
+    "midiRollProps": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "showBarNumbers": { "type": "boolean" },
+        "showBeatGrid": { "type": "boolean" },
+        "showPitchAxis": { "type": "boolean" },
+        "showTrackInfo": { "type": "boolean" },
+        "emptyText": { "type": ["string", "null"] }
+      }
+    },
+    "lyricsProps": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "label": { "type": ["string", "null"] },
+        "showNext": { "type": "boolean" },
+        "showTranslation": { "type": "boolean" },
+        "showLineProgress": { "type": "boolean" },
+        "emptyText": { "type": ["string", "null"] }
+      }
+    },
+    "footerProps": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "left": { "type": ["string", "null"] },
+        "right": { "type": ["string", "null"] }
+      }
+    },
+    "endCardProps": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "kicker": { "type": ["string", "null"] },
+        "title": { "type": ["string", "null"] },
+        "artist": { "type": ["string", "null"] },
+        "album": { "type": ["string", "null"] },
+        "paragraphs": { "type": ["array", "null"], "items": { "type": "string" } },
+        "footer": { "type": ["string", "null"] },
+        "background": { "$ref": "#/$defs/background" },
+        "logo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/logoSrc" }] }
+      }
+    },
+    "overlayProps": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "frame": { "type": "boolean" }
+      }
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "props": { "type": "object", "additionalProperties": true },
+        "style": { "$ref": "#/$defs/cssStyle" }
+      }
+    },
+    "coverBlock": {
+      "allOf": [{ "$ref": "#/$defs/block" }, { "type": "object", "properties": { "props": { "$ref": "#/$defs/coverProps" } } }]
+    },
+    "headerBlock": {
+      "allOf": [{ "$ref": "#/$defs/block" }, { "type": "object", "properties": { "props": { "$ref": "#/$defs/headerProps" } } }]
+    },
+    "midiRollBlock": {
+      "allOf": [{ "$ref": "#/$defs/block" }, { "type": "object", "properties": { "props": { "$ref": "#/$defs/midiRollProps" } } }]
+    },
+    "lyricsBlock": {
+      "allOf": [{ "$ref": "#/$defs/block" }, { "type": "object", "properties": { "props": { "$ref": "#/$defs/lyricsProps" } } }]
+    },
+    "footerBlock": {
+      "allOf": [{ "$ref": "#/$defs/block" }, { "type": "object", "properties": { "props": { "$ref": "#/$defs/footerProps" } } }]
+    },
+    "endCardBlock": {
+      "allOf": [{ "$ref": "#/$defs/block" }, { "type": "object", "properties": { "props": { "$ref": "#/$defs/endCardProps" } } }]
+    },
+    "overlayBlock": {
+      "allOf": [{ "$ref": "#/$defs/block" }, { "type": "object", "properties": { "props": { "$ref": "#/$defs/overlayProps" } } }]
+    },
+    "blocks": {
+      "type": "object",
+      "required": ["order"],
+      "additionalProperties": false,
+      "properties": {
+        "order": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+        "cover": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/coverBlock" }] },
+        "header": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/headerBlock" }] },
+        "midiRoll": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/midiRollBlock" }] },
+        "lyrics": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/lyricsBlock" }] },
+        "footer": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/footerBlock" }] },
+        "endCard": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/endCardBlock" }] },
+        "overlay": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/overlayBlock" }] }
+      },
+      "patternProperties": {
+        "^(?!order$|cover$|header$|midiRoll$|lyrics$|footer$|endCard$|overlay$)[A-Za-z][A-Za-z0-9_-]*$": {
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/block" }]
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "emptyTrackHideSec": { "type": "number", "minimum": 0 },
+        "hideEmptyTracks": { "type": "boolean" },
+        "barsPerScreen": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "labelStrategy": { "enum": ["sparse", "top", "all", "none"] },
+        "noteNameMinGapPx": { "type": "number", "minimum": 0 },
+        "noteNameMinDurSec": { "type": "number", "minimum": 0 },
+        "playheadX": { "type": "number", "minimum": 0 },
+        "playheadWidth": { "type": "number", "minimum": 0.5 },
+        "lyricsLeadSec": { "type": "number", "minimum": 0 }
+      }
+    },
+    "particles": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "count": { "type": "integer", "minimum": 0, "maximum": 200 },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "seed": { "type": "integer" },
+        "speed": { "type": "number", "minimum": 0 },
+        "sizeMin": { "type": "number", "minimum": 0 },
+        "sizeMax": { "type": "number", "minimum": 0 }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "coverSeconds": { "type": "number", "minimum": 0.1, "maximum": 60 },
+        "endCardSeconds": { "type": "number", "minimum": 0.1, "maximum": 60 },
+        "transitionSec": { "type": "number", "minimum": 0, "maximum": 10 },
+        "pageTransitionSec": { "type": "number", "minimum": 0, "maximum": 10 },
+        "easing": { "type": "string" },
+        "particles": { "$ref": "#/$defs/particles" }
+      }
+    },
+    "audioOut": {
+      "type": "object",
+      "required": ["path"],
+      "additionalProperties": true,
+      "properties": {
+        "path": { "$ref": "#/$defs/nonEmptyString" },
+        "offsetSec": { "type": "number", "minimum": 0 },
+        "gainDb": { "type": "number" },
+        "bitrate": { "type": "string" },
+        "loop": { "type": "boolean" }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "resolution": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "pattern": "^[0-9]{3,4}x[0-9]{3,4}$" },
+            { "type": "object", "required": ["width", "height"], "properties": { "width": { "type": "integer", "minimum": 320 }, "height": { "type": "integer", "minimum": 240 } }, "additionalProperties": true }
+          ]
+        },
+        "fps": { "type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 120 },
+        "codec": { "enum": ["h264", "h265", "vp8", "vp9", "av1"] },
+        "crf": { "type": ["number", "null"], "minimum": 0, "maximum": 51 },
+        "bitrate": { "type": ["string", "null"], "pattern": "^[0-9]+(\\.[0-9]+)?[kKmM]?$" },
+        "audio": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/audioOut" }] },
+        "includeAudio": { "type": "boolean" },
+        "stillAtSec": { "type": ["number", "null"], "minimum": 0 },
+        "jpegQuality": { "type": "integer", "minimum": 1, "maximum": 100 }
+      }
+    },
+    "track": {
+      "type": "object",
+      "required": ["id", "name"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "index": { "type": "integer", "minimum": 0 },
+        "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "isDrum": { "type": "boolean" },
+        "instrument": { "type": ["string", "null"] },
+        "noteCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "note": {
+      "type": "object",
+      "required": ["trackId", "midi", "time", "duration", "velocity"],
+      "additionalProperties": true,
+      "properties": {
+        "trackId": { "type": "string" },
+        "midi": { "type": "integer", "minimum": 0, "maximum": 127 },
+        "time": { "type": "number", "minimum": 0 },
+        "duration": { "type": "number", "minimum": 0 },
+        "velocity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "name": { "type": "string" }
+      }
+    },
+    "bar": {
+      "type": "object",
+      "required": ["index", "startSec", "endSec", "beats", "beatUnit", "bpm"],
+      "additionalProperties": true,
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "startSec": { "type": "number", "minimum": 0 },
+        "endSec": { "type": "number", "minimum": 0 },
+        "beats": { "type": "number", "minimum": 1 },
+        "beatUnit": { "type": "number", "minimum": 1 },
+        "bpm": { "type": "number", "minimum": 1 },
+        "beatStartsSec": { "type": "array", "items": { "type": "number", "minimum": 0 } }
+      }
+    },
+    "section": {
+      "type": "object",
+      "required": ["label", "startBar", "endBar", "startSec", "endSec"],
+      "additionalProperties": true,
+      "properties": {
+        "label": { "type": "string" },
+        "startBar": { "type": "integer", "minimum": 0 },
+        "endBar": { "type": "integer", "minimum": 0 },
+        "startSec": { "type": "number", "minimum": 0 },
+        "endSec": { "type": "number", "minimum": 0 },
+        "source": { "type": "string" }
+      }
+    },
+    "lyric": {
+      "type": "object",
+      "required": ["startSec", "text"],
+      "additionalProperties": true,
+      "properties": {
+        "startSec": { "type": "number", "minimum": 0 },
+        "endSec": { "type": ["number", "null"], "minimum": 0 },
+        "text": { "type": "string" },
+        "translation": { "type": ["string", "null"] }
+      }
+    },
+    "song": {
+      "type": "object",
+      "required": ["tracks", "notes", "bars", "durationSec"],
+      "additionalProperties": true,
+      "properties": {
+        "schemaVersion": { "type": "string" },
+        "durationSec": { "type": "number", "minimum": 0 },
+        "tracks": { "type": "array", "items": { "$ref": "#/$defs/track" } },
+        "notes": { "type": "array", "items": { "$ref": "#/$defs/note" } },
+        "bars": { "type": "array", "items": { "$ref": "#/$defs/bar" } },
+        "sections": { "type": "array", "items": { "$ref": "#/$defs/section" } },
+        "lyrics": { "type": "array", "items": { "$ref": "#/$defs/lyric" } },
+        "audio": { "oneOf": [{ "type": "null" }, { "type": "string" }, { "$ref": "#/$defs/audioOut" }] },
+        "meta": { "type": "object", "additionalProperties": true },
+        "tempo": { "type": "object", "additionalProperties": true },
+        "source": { "type": "object", "additionalProperties": true }
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "name": "midi-breakdown-kit",
+  "version": "0.1.0",
+  "description": "AI-first, fully spec-driven toolkit for turning MIDI into music-breakdown covers, stills and short videos. MCP + JSON Schema + TypeScript API.",
+  "type": "module",
+  "license": "CC-BY-4.0",
+  "bin": {
+    "midi-breakdown": "dist/cli/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/api.d.ts",
+      "import": "./dist/api.js"
+    },
+    "./engine": {
+      "types": "./dist/engine/index.d.ts",
+      "import": "./dist/engine/index.js"
+    },
+    "./blocks": {
+      "types": "./dist/engine/blocks/index.d.ts",
+      "import": "./dist/engine/blocks/index.js"
+    },
+    "./tools": {
+      "types": "./dist/tools/index.d.ts",
+      "import": "./dist/tools/index.js"
+    },
+    "./schemas/*": "./schemas/*"
+  },
+  "files": [
+    "dist",
+    "schemas",
+    "docs",
+    "examples/demo",
+    "README.md",
+    "LICENSE",
+    "NOTICE.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "demo": "node scripts/demo.mjs",
+    "demo:assets": "node scripts/generate-demo.mjs",
+    "demo:alternate": "node scripts/alternate.mjs",
+    "verify": "node scripts/verify.mjs",
+    "mcp": "node dist/mcp/server.js",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@remotion/bundler": "4.0.537",
+    "@remotion/renderer": "4.0.537",
+    "@tonejs/midi": "2.0.28",
+    "ajv": "8.20.0",
+    "image-size": "2.4.0",
+    "pngjs": "7.0.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.537"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/pngjs": "6.0.5",
+    "@types/react": "19.2.0",
+    "@types/react-dom": "19.2.0",
+    "typescript": "5.9.3"
+  }
+}

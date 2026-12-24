@@ -1,0 +1,236 @@
+{
+  "schemaVersion": "0.1",
+  "project": {
+    "id": "demo-eight-bars",
+    "title": "八小节拆解",
+    "artist": "Demo Synth Quartet",
+    "album": "CC BY 4.0 Study No. 1",
+    "copy": {
+      "brand": "MIDI BREAKDOWN / DEMO 01",
+      "footer": "MIDI BREAKDOWN KIT · v0.1",
+      "footerRight": "CC BY 4.0 · SYNTHETIC DEMO",
+      "instrumentalNote": "Instrumental",
+      "lyricsLabel": "SCORE NOTES",
+      "nextLabel": "NEXT",
+      "emptyRoll": "No active tracks",
+      "endTitle": "换一份 spec。",
+      "endParagraphs": [
+        "配色、字体、版式、文案、封面、动效与渲染参数，全部经接口交给 AI。",
+        "alternate.spec.json 用同一套组件换出另一套画面。"
+      ]
+    }
+  },
+  "theme": {
+    "colors": {
+      "bg": "#E9F0E2",
+      "surface": "#F6FAEF",
+      "ink": "#0E2117",
+      "muted": "#51685A",
+      "hairline": "#B9C9B5",
+      "accent": "#C4E45A",
+      "accentDeep": "#5B8C25",
+      "accentInk": "#0B1C12",
+      "coverBg": "#061C13",
+      "coverInk": "#F4F8E9",
+      "coverBody": "#D9E7CE",
+      "coverMuted": "#9FB9A5",
+      "coverLine": "rgba(244, 248, 233, 0.26)",
+      "coverAccent": "#D6F26B",
+      "endBg": "#051810",
+      "endInk": "#F4F8E9",
+      "endBody": "#D5E4CC",
+      "endMuted": "#9AB4A1",
+      "endAccent": "#D6F26B",
+      "rollBg": "#081F15",
+      "rollLane": "#0D291C",
+      "rollBorder": "#2B503D",
+      "rollLaneBorder": "#1D3F2E",
+      "rollText": "#F1F6E7",
+      "rollMuted": "#96B09D",
+      "rollFaint": "#5C7A68",
+      "rollGrid": "rgba(241, 246, 231, 0.10)",
+      "rollBeat": "rgba(241, 246, 231, 0.05)",
+      "rollBar": "rgba(241, 246, 231, 0.20)",
+      "rollAxis": "rgba(241, 246, 231, 0.17)",
+      "note": "#D9F36E",
+      "noteBass": "#6ED6C2",
+      "noteDrum": "#F5C769",
+      "noteLabel": "#10231A",
+      "noteLabelOnDrum": "#2B1D06",
+      "playhead": "#FFF8DC",
+      "sectionPillBg": "#C4E45A",
+      "sectionPillInk": "#10231A",
+      "progressTrack": "#C3D0BD",
+      "progressFill": "#5B8C25",
+      "particles": "#D6F26B",
+      "frame": "#D6F26B"
+    },
+    "fonts": {
+      "display": "\"Bahnschrift\", \"Segoe UI\", Arial, sans-serif",
+      "body": "\"Georgia\", \"Songti SC\", SimSun, \"Noto Serif CJK SC\", serif",
+      "sans": "\"Segoe UI\", \"Microsoft YaHei\", Arial, sans-serif",
+      "mono": "\"Cascadia Mono\", Consolas, \"Courier New\", monospace"
+    },
+    "textures": {
+      "stage": "radial-gradient(120% 130% at 82% 0%, rgba(196, 228, 90, 0.16), rgba(233, 240, 226, 0) 58%), linear-gradient(135deg, #F2F7EB 0%, #E2ECD8 100%)",
+      "cover": "linear-gradient(90deg, rgba(4, 21, 13, 0.97) 0%, rgba(4, 21, 13, 0.9) 36%, rgba(4, 21, 13, 0.42) 68%, rgba(4, 21, 13, 0.05) 100%)",
+      "end": "radial-gradient(120% 150% at 50% 18%, #123526 0%, #071D14 58%, #03110B 100%)"
+    },
+    "tracks": {
+      "lead-synth": "#D9F36E",
+      "bass": "#6ED6C2",
+      "electric-keys": "#A7C1FF",
+      "pad-strings": "#CDAEF5",
+      "drum-kit": "#F5C769"
+    }
+  },
+  "layout": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "margin": { "top": 28, "right": 28, "bottom": 24, "left": 28 },
+    "safeArea": { "top": 48, "right": 64, "bottom": 40, "left": 64 },
+    "columns": { "left": 520, "right": 1240, "gap": 32 },
+    "rowHeight": { "header": 84, "footer": 40, "laneGap": 12, "laneMin": 96, "transitionSec": 0.2 },
+    "gaps": { "block": 14, "inline": 10, "lyricNext": 24 },
+    "page": {
+      "width": 1240,
+      "labelWidth": 160,
+      "paddingX": 18,
+      "paddingY": 16,
+      "noteHeight": 16,
+      "axisWidth": 44,
+      "cornerRadius": 26,
+      "barNumberHeight": 26
+    }
+  },
+  "blocks": {
+    "order": ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay"],
+    "cover": {
+      "enabled": true,
+      "props": {
+        "kicker": "CC BY 4.0 STUDY No. 1 — SYNTHETIC DEMO",
+        "title": "八小节拆解",
+        "artist": "Demo Synth Quartet",
+        "album": "A short study in green",
+        "meta": ["8 BARS", "104 BPM", "4/4", "5 TRACKS"],
+        "paragraphs": [
+          "Everything on this cover is a parameter: palette, layout, copy, imagery and logo. Nothing is baked into the renderer."
+        ],
+        "quote": "“A cover is not a template. It is a spec.”",
+        "background": {
+          "image": "cover-bg.svg",
+          "color": "#061C13",
+          "fit": "cover",
+          "position": "50% 50%",
+          "overlay": "linear-gradient(90deg, rgba(4, 21, 13, 0.95) 0%, rgba(4, 21, 13, 0.86) 34%, rgba(4, 21, 13, 0.30) 64%, rgba(4, 21, 13, 0.04) 100%)",
+          "overlayOpacity": 1,
+          "opacity": 1
+        },
+        "logo": { "src": "logo.svg", "position": "bottom-right", "width": 84, "opacity": 1 },
+        "accentBar": { "enabled": true, "side": "right", "text": "AI-FIRST / 0.1" }
+      },
+      "style": {}
+    },
+    "header": {
+      "enabled": true,
+      "props": {
+        "brand": "MIDI BREAKDOWN / DEMO 01",
+        "showBrand": true,
+        "showSection": true,
+        "showTempo": true,
+        "showMeter": true,
+        "showBarCounter": true,
+        "showClock": true,
+        "showProgress": true,
+        "labels": { "bpm": "BPM", "bars": "BARS", "section": "SECTION" }
+      },
+      "style": {}
+    },
+    "midiRoll": {
+      "enabled": true,
+      "props": {
+        "showBarNumbers": true,
+        "showBeatGrid": true,
+        "showPitchAxis": true,
+        "showTrackInfo": true
+      },
+      "style": {}
+    },
+    "lyrics": {
+      "enabled": true,
+      "props": {
+        "label": "SCORE NOTES",
+        "showNext": true,
+        "showTranslation": true,
+        "showLineProgress": true
+      },
+      "style": {}
+    },
+    "footer": {
+      "enabled": true,
+      "props": { "left": "MIDI BREAKDOWN KIT · v0.1", "right": "CC BY 4.0 · SYNTHETIC DEMO" },
+      "style": {}
+    },
+    "endCard": {
+      "enabled": true,
+      "props": {
+        "kicker": "END CARD — ALSO JUST A SPEC",
+        "title": "换一份 spec。",
+        "artist": "Demo Synth Quartet",
+        "album": "CC BY 4.0 Study No. 1",
+        "paragraphs": [
+          "配色、字体、版式、文案、封面、动效与渲染参数，全部经接口交给 AI。",
+          "alternate.spec.json 用同一套组件换出另一套画面。"
+        ],
+        "footer": "MIDI BREAKDOWN KIT · v0.1 · CC BY 4.0",
+        "logo": { "src": "logo.svg", "position": "bottom-right", "width": 72 },
+        "background": {
+          "image": null,
+          "color": "#051810",
+          "fit": "cover",
+          "position": "50% 50%",
+          "overlay": null,
+          "overlayOpacity": 1,
+          "opacity": 1
+        }
+      },
+      "style": {}
+    },
+    "overlay": {
+      "enabled": true,
+      "props": { "opacity": 1, "frame": false },
+      "style": {}
+    }
+  },
+  "rules": {
+    "emptyTrackHideSec": 5,
+    "hideEmptyTracks": true,
+    "barsPerScreen": 3,
+    "labelStrategy": "sparse",
+    "noteNameMinGapPx": 36,
+    "noteNameMinDurSec": 0.16,
+    "playheadX": 380,
+    "playheadWidth": 2,
+    "lyricsLeadSec": 0.35
+  },
+  "motion": {
+    "coverSeconds": 2.0,
+    "endCardSeconds": 2.0,
+    "transitionSec": 0.25,
+    "pageTransitionSec": 0.32,
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "particles": { "enabled": true, "count": 18, "opacity": 0.5, "seed": 11, "speed": 0.35, "sizeMin": 2, "sizeMax": 5 }
+  },
+  "output": {
+    "resolution": null,
+    "fps": 30,
+    "codec": "h264",
+    "crf": 20,
+    "bitrate": null,
+    "audio": null,
+    "includeAudio": true,
+    "stillAtSec": 9.8,
+    "jpegQuality": 90
+  }
+}

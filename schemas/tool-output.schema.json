@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://midi-breakdown-kit.local/schemas/0.1/tool-output.schema.json",
+  "title": "midi-breakdown-kit 0.1 tool result envelope",
+  "description": "Every tool (CLI, MCP, TypeScript API) returns this envelope. Tool-specific result fields are flat at the top level: describe_capabilities -> version, tools, blocks, configurable; get_schema -> name, tool, schema; validate_spec -> valid, issues, summary; resolve_spec -> spec; parse_midi -> song, midi; render_* -> artifacts + metrics; inspect_frame -> file.",
+  "type": "object",
+  "required": ["ok", "code", "artifacts", "metrics", "warnings", "logs"],
+  "additionalProperties": true,
+  "properties": {
+    "ok": { "type": "boolean" },
+    "code": { "type": "string", "description": "OK on success; a stable machine-readable error code otherwise." },
+    "message": { "type": "string", "description": "Human/agent-readable detail, present on errors and some successes." },
+    "artifacts": { "type": "array", "items": { "$ref": "#/$defs/artifact" } },
+    "metrics": { "type": "object", "additionalProperties": true },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "logs": { "type": "array", "items": { "type": "string" } },
+    "valid": { "type": "boolean" },
+    "issues": { "type": "array", "items": { "$ref": "#/$defs/issue" } },
+    "summary": { "type": "object", "additionalProperties": true },
+    "tools": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+    "blocks": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+    "configurable": { "type": "object", "additionalProperties": true },
+    "version": { "type": "string" },
+    "name": { "type": "string" },
+    "tool": { "type": ["string", "null"] },
+    "schema": { "type": ["object", "null"], "additionalProperties": true },
+    "spec": { "type": "object", "additionalProperties": true },
+    "song": { "type": "object", "additionalProperties": true },
+    "midi": { "type": "object", "additionalProperties": true },
+    "file": { "type": "object", "additionalProperties": true }
+  },
+  "$defs": {
+    "artifact": {
+      "type": "object",
+      "required": ["kind", "path", "bytes"],
+      "additionalProperties": true,
+      "properties": {
+        "kind": { "type": "string", "description": "png, jpeg, webp, mp4, json, frame, ..." },
+        "path": { "type": "string", "description": "Resolved absolute output path." },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string" },
+        "width": { "type": "integer", "minimum": 0 },
+        "height": { "type": "integer", "minimum": 0 },
+        "durationSec": { "type": "number", "minimum": 0 },
+        "fps": { "type": "number", "minimum": 0 },
+        "frameCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "issue": {
+      "type": "object",
+      "required": ["path", "message"],
+      "additionalProperties": true,
+      "properties": {
+        "path": { "type": "string" },
+        "message": { "type": "string" },
+        "keyword": { "type": "string" },
+        "severity": { "enum": ["error", "warning"] }
+      }
+    }
+  }
+}

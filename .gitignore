@@ -1,0 +1,9 @@
+node_modules/
+dist/
+out/
+.env
+.env.*
+*.log
+REPORT.md
+.DS_Store
+Thumbs.db

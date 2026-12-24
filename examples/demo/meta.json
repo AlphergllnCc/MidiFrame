@@ -1,0 +1,43 @@
+{
+  "title": "Eight-Bar Study in C",
+  "artist": "Demo Synth Quartet",
+  "album": "CC BY 4.0 Study No. 1",
+  "sections": [
+    {
+      "label": "A · OPEN",
+      "startBar": 0,
+      "endBar": 3
+    },
+    {
+      "label": "B · LIFT",
+      "startBar": 4,
+      "endBar": 7
+    }
+  ],
+  "lyrics": [
+    {
+      "startSec": 0.3,
+      "endSec": 4.35,
+      "text": "四件乐器，八个合成小节",
+      "translation": "Four instruments, eight synthetic bars."
+    },
+    {
+      "startSec": 4.9,
+      "endSec": 8.95,
+      "text": "铺底慢慢进来，像换了一层光",
+      "translation": "Then the pad arrives, as if the light changed."
+    },
+    {
+      "startSec": 9.5,
+      "endSec": 13.55,
+      "text": "换和弦，让音色自己说话",
+      "translation": "Chords turn; let the colors do the talking."
+    },
+    {
+      "startSec": 14,
+      "endSec": 17.8,
+      "text": "每一帧，都只来自一份 spec",
+      "translation": "Every frame comes from one spec, nothing else."
+    }
+  ]
+}

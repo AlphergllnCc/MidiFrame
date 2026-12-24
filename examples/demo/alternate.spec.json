@@ -1,0 +1,233 @@
+{
+  "schemaVersion": "0.1",
+  "project": {
+    "id": "demo-eight-bars-alternate",
+    "title": "八小节拆解",
+    "artist": "Demo Synth Quartet",
+    "album": "Same MIDI, different spec",
+    "copy": {
+      "brand": "MIDI BREAKDOWN / ALT 02",
+      "footer": "MIDI BREAKDOWN KIT · v0.1",
+      "footerRight": "ALT SPEC",
+      "lyricsLabel": "LINER NOTES",
+      "nextLabel": "NEXT",
+      "emptyRoll": "No active tracks"
+    }
+  },
+  "theme": {
+    "colors": {
+      "bg": "#F3EADB",
+      "surface": "#FBF6EC",
+      "ink": "#2A1D16",
+      "muted": "#6F5A4C",
+      "hairline": "#D8C7B2",
+      "accent": "#E8B04B",
+      "accentDeep": "#B84A2A",
+      "accentInk": "#2A140C",
+      "coverBg": "#2A1812",
+      "coverInk": "#FBF3E4",
+      "coverBody": "#EADCC8",
+      "coverMuted": "#C7A98E",
+      "coverLine": "rgba(251, 243, 228, 0.28)",
+      "coverAccent": "#F3C66B",
+      "endBg": "#24130E",
+      "endInk": "#FBF3E4",
+      "endBody": "#EADCC8",
+      "endMuted": "#C7A98E",
+      "endAccent": "#F3C66B",
+      "rollBg": "#20130F",
+      "rollLane": "#2B1B15",
+      "rollBorder": "#5A3D30",
+      "rollLaneBorder": "#402B22",
+      "rollText": "#FBF1E2",
+      "rollMuted": "#CFB59C",
+      "rollFaint": "#93725D",
+      "rollGrid": "rgba(251, 241, 226, 0.10)",
+      "rollBeat": "rgba(251, 241, 226, 0.05)",
+      "rollBar": "rgba(251, 241, 226, 0.20)",
+      "rollAxis": "rgba(251, 241, 226, 0.16)",
+      "note": "#F2B65C",
+      "noteBass": "#E57A54",
+      "noteDrum": "#8FB6A0",
+      "noteLabel": "#2A140C",
+      "noteLabelOnDrum": "#10241B",
+      "playhead": "#FFF4DC",
+      "sectionPillBg": "#E8B04B",
+      "sectionPillInk": "#2A160D",
+      "progressTrack": "#DCCBB6",
+      "progressFill": "#B84A2A",
+      "particles": "#E8B04B",
+      "frame": "#E8B04B"
+    },
+    "fonts": {
+      "display": "\"Georgia\", \"Songti SC\", SimSun, \"Noto Serif CJK SC\", serif",
+      "body": "\"Segoe UI\", \"Microsoft YaHei\", Arial, sans-serif",
+      "sans": "\"Segoe UI\", \"Microsoft YaHei\", Arial, sans-serif",
+      "mono": "\"Consolas\", \"Courier New\", monospace"
+    },
+    "textures": {
+      "stage": "radial-gradient(110% 130% at 12% 0%, rgba(232, 176, 75, 0.22), rgba(243, 234, 219, 0) 60%), linear-gradient(135deg, #F8F1E4 0%, #EADFCB 100%)",
+      "cover": "linear-gradient(180deg, rgba(30, 15, 9, 0.32) 0%, rgba(30, 15, 9, 0.82) 100%)",
+      "end": "radial-gradient(120% 150% at 32% 16%, #5A2B1C 0%, #2A1711 58%, #1A0D09 100%)"
+    },
+    "tracks": {
+      "lead-synth": "#F3C66B",
+      "bass": "#E57A54",
+      "electric-keys": "#B9C9A2",
+      "pad-strings": "#DCA9A0",
+      "drum-kit": "#8FB6A0"
+    }
+  },
+  "layout": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "margin": { "top": 36, "right": 36, "bottom": 28, "left": 36 },
+    "safeArea": { "top": 44, "right": 48, "bottom": 36, "left": 48 },
+    "columns": { "left": 430, "right": 1366, "gap": 28 },
+    "rowHeight": { "header": 92, "footer": 44, "laneGap": 14, "laneMin": 96, "transitionSec": 0.24 },
+    "gaps": { "block": 18, "inline": 10, "lyricNext": 22 },
+    "page": {
+      "width": 1366,
+      "labelWidth": 150,
+      "paddingX": 22,
+      "paddingY": 18,
+      "noteHeight": 15,
+      "axisWidth": 46,
+      "cornerRadius": 18,
+      "barNumberHeight": 26
+    },
+    "cover": { "align": "center", "textWidth": 1320, "contentTop": 214 },
+    "endCard": { "titleSize": 96 }
+  },
+  "blocks": {
+    "order": ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay"],
+    "cover": {
+      "enabled": true,
+      "props": {
+        "kicker": "ALTERNATE SPEC — WARM PAPER / TWO BARS PER PAGE",
+        "title": "八小节拆解",
+        "artist": "Demo Synth Quartet",
+        "album": "Same MIDI, different spec",
+        "meta": ["8 BARS", "104 BPM", "4/4"],
+        "paragraphs": [
+          "同一份 MIDI，换一份 spec：米白纸感、陶土色、衬线标题、居中封面、每屏两小节。",
+          "Same renderer. Different theme and layout."
+        ],
+        "quote": "“Swap the spec, not the components.”",
+        "background": {
+          "image": null,
+          "color": "#2A1812",
+          "fit": "cover",
+          "position": "50% 50%",
+          "overlay": "linear-gradient(180deg, rgba(42, 24, 18, 0.25) 0%, rgba(42, 24, 18, 0.82) 100%)",
+          "overlayOpacity": 1,
+          "opacity": 1
+        },
+        "logo": { "src": "logo-alt.svg", "position": "bottom-left", "width": 80, "opacity": 1 },
+        "accentBar": { "enabled": true, "side": "left", "text": "ALTERNATE SPEC / 02" }
+      },
+      "style": {}
+    },
+    "header": {
+      "enabled": true,
+      "props": {
+        "brand": "MIDI BREAKDOWN / ALT 02",
+        "showBrand": true,
+        "showSection": true,
+        "showTempo": true,
+        "showMeter": true,
+        "showBarCounter": true,
+        "showClock": true,
+        "showProgress": true,
+        "labels": { "bpm": "BPM", "bars": "BARS", "section": "SECTION" }
+      },
+      "style": {}
+    },
+    "midiRoll": {
+      "enabled": true,
+      "props": {
+        "showBarNumbers": true,
+        "showBeatGrid": false,
+        "showPitchAxis": true,
+        "showTrackInfo": true
+      },
+      "style": {}
+    },
+    "lyrics": {
+      "enabled": true,
+      "props": {
+        "label": "LINER NOTES",
+        "showNext": true,
+        "showTranslation": false,
+        "showLineProgress": false
+      },
+      "style": {}
+    },
+    "footer": {
+      "enabled": false,
+      "props": { "left": "MIDI BREAKDOWN KIT · v0.1", "right": "ALT SPEC" },
+      "style": {}
+    },
+    "endCard": {
+      "enabled": true,
+      "props": {
+        "kicker": "ALT SPEC — WARM PAPER",
+        "title": "同一份 MIDI。",
+        "artist": "Demo Synth Quartet",
+        "album": "CC BY 4.0 Study No. 1",
+        "paragraphs": [
+          "只改了 spec：主题色、字体、列宽、居中封面、每屏两小节、粒子关闭。",
+          "组件一行没动。"
+        ],
+        "footer": "MIDI BREAKDOWN KIT · v0.1 · CC BY 4.0",
+        "logo": { "src": "logo-alt.svg", "position": "bottom-left", "width": 72 },
+        "background": {
+          "image": null,
+          "color": "#24130E",
+          "fit": "cover",
+          "position": "50% 50%",
+          "overlay": null,
+          "overlayOpacity": 1,
+          "opacity": 1
+        }
+      },
+      "style": {}
+    },
+    "overlay": {
+      "enabled": true,
+      "props": { "opacity": 1, "frame": false },
+      "style": {}
+    }
+  },
+  "rules": {
+    "emptyTrackHideSec": 5,
+    "hideEmptyTracks": true,
+    "barsPerScreen": 2,
+    "labelStrategy": "top",
+    "noteNameMinGapPx": 46,
+    "noteNameMinDurSec": 0.2,
+    "playheadX": 300,
+    "playheadWidth": 3,
+    "lyricsLeadSec": 0.35
+  },
+  "motion": {
+    "coverSeconds": 2.0,
+    "endCardSeconds": 2.0,
+    "transitionSec": 0.2,
+    "pageTransitionSec": 0.26,
+    "easing": "ease-in-out",
+    "particles": { "enabled": false, "count": 8, "opacity": 0.3, "seed": 3, "speed": 0.25, "sizeMin": 2, "sizeMax": 4 }
+  },
+  "output": {
+    "resolution": null,
+    "fps": 30,
+    "codec": "h264",
+    "crf": 20,
+    "bitrate": null,
+    "audio": null,
+    "includeAudio": true,
+    "stillAtSec": 10.5,
+    "jpegQuality": 90
+  }
+}

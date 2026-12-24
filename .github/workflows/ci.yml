@@ -1,0 +1,58 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit and integration tests
+        run: npm test
+
+      - name: Demo render (cover, still, video) — includes first-run browser download
+        run: npm run demo
+        timeout-minutes: 20
+
+      - name: Alternate spec render + pixel diff
+        run: npm run demo:alternate
+
+      - name: Reproducible acceptance checks
+        run: npm run verify
+
+      - name: Upload demo artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-output
+          if-no-files-found: warn
+          path: |
+            out/demo/cover.png
+            out/demo/still.png
+            out/demo/alternate.png
+            out/demo/alternate-cover.png
+            out/demo/demo.mp4
+            out/demo/summary.json
+            out/mcp-smoke.json
+            out/verify-report.json

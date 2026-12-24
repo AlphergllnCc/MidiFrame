@@ -1,0 +1,275 @@
+# midi-breakdown-kit
+
+**简体中文** · [English](README.md)
+
+**AI 优先、完全由规范（Spec）驱动的音乐拆解视频渲染工具包。**
+
+只需给 AI Agent 一个 **MIDI 文件** 和一份 **JSON 配置（Spec）**，即可自动生成定制封面、静态预览帧以及完整的音乐拆解短视频。
+
+> 本项目**没有图形界面（UI），也不提供写死的模板网站**。它的“用户”是 AI Agent 或自动化脚本：**MCP 工具 + JSON Schema + TypeScript API + 纯机器交互 CLI**。
+> 配色、字体、文案、封面图、布局、动效、渲染参数以及区块顺序全部由数据驱动。渲染器只提供默认值，不强加审美——所有内置视觉数值都是可替换的 `theme` / `layout` / `blocks.*.props` / `style` token。
+
+[30 秒快速上手](#30-秒快速上手) · [MCP 配置](#mcp-server-配置) · [AI 调用指南](docs/AI_USAGE.md) · [Spec 规范文档](docs/SPEC.md) · [工具文档](docs/TOOLS.md)
+
+---
+
+## 核心特性一览
+
+| 模块 | 说明 |
+| --- | --- |
+| **MCP Server** | 基于官方 `@modelcontextprotocol/sdk` 的 stdio 服务（`dist/mcp/server.js`），提供 9 个带输入/输出 JSON Schema 的工具，无需 HTTP 服务或端口。 |
+| **JSON Schema** | 内置 `spec`、`tool-input`、`tool-output` 三套 Schema（draft 2020-12），使用 Ajv 校验，可通过 `get_schema` 直接读取。 |
+| **TypeScript API** | 导出 `dispatchTool`、`resolveSpec`、`parseMidi`、渲染函数、`registerBlock` 及完整类型定义（`dist/api.d.ts`）。 |
+| **CLI（机器通信）** | 仅用于自动化调用：**stdout 永远只输出一行 JSON**，日志与报错走 stderr，退出码为 `0`/`1`。 |
+| **渲染引擎** | 基于 **Remotion 4**（`bundle` → `selectComposition` → `renderStill` / `renderMedia`），可选 `ffmpeg` 混流音频、`ffprobe` 读取媒体信息。 |
+| **内置区块（Blocks）** | `cover`、`header`、`midiRoll`、`lyrics`、`footer`、`endCard`、`overlay`；支持 `registerBlock(name, component)` 扩展自定义区块。 |
+| **自带 Demo** | 包含 8 小节原创合成的 CC BY 4.0 MIDI、默认深绿配色方案，以及一套完全不同的暖纸衬线配色方案，不含任何第三方歌曲、音频、图片或歌词。 |
+
+---
+
+## 给 AI Agent 的标准工作流
+
+1. 调用 `describe_capabilities`：获取工具列表、区块名称、可配置 token 组与版本信息。
+2. 调用 `get_schema name="spec"`：获取必须遵守的配置 Schema；调用具体工具前可先查 `get_schema name="input", tool="<tool>"`。
+3. 调用 `parse_midi`：将 MIDI 解析为标准化的 `SongData`（`tracks`、`notes`、`bars`、`sections`、`lyrics`）。**不会虚构段落**，段落仅来源于 MIDI marker 或 `meta.json`。
+4. 调用 `validate_spec` / `resolve_spec`：修复校验报错，查看与默认值深度合并后的最终生效配置。
+5. 依次执行渲染与检查：`render_cover` → `render_still` → `inspect_frame` → `render_video` → `inspect_frame`。
+6. **如需调整视觉风格，只改 JSON Spec**（`theme`、`layout`、`blocks.order`、`blocks.<id>.{enabled,props,style}`、`project.copy`、`rules`、`motion`、`output`），无需修改任何组件代码。
+
+所有工具调用（无论成功或失败）都返回统一信封格式：
+
+```json
+{
+  "ok": true,
+  "code": "OK",
+  "message": "可选的人类可读说明",
+  "artifacts": [{ "path": "out/demo/cover.png", "kind": "png", "bytes": 1704714 }],
+  "metrics": { "width": 1920, "height": 1080 },
+  "warnings": [],
+  "logs": []
+}
+```
+
+先检查 `ok`；仅当 `ok === true` 时读取其它负载字段；失败时 `ok: false`，带稳定的 `code` 与 `message`。工具入参和返回值都由 JSON Schema（draft 2020-12）描述，MCP 中同时以文本和 `structuredContent` 返回。CLI 的 stdout 永远只有一行 JSON，日志与诊断走 stderr。
+
+更多提示词、循环与示例见 [docs/AI_USAGE.md](docs/AI_USAGE.md)。
+
+## 9 个 MCP 工具
+
+| 工具 | 做什么 | 关键输入 → 输出 |
+| --- | --- | --- |
+| `describe_capabilities` | 版本、工具清单、内置区块、可配置 token 组、运行时信息 | 无入参 → 能力清单 |
+| `get_schema` | 取内置 JSON Schema；默认 `spec`，也可取 `input` / `output` / `all`，用 `tool` 定位单个工具 | `name`、`tool` → schema + 自校验指标 |
+| `validate_spec` | 按 spec JSON Schema 与业务规则校验 | `spec` 或 `specPath` → `valid`、`issues`、`warnings` |
+| `resolve_spec` | 把 spec 深合并进默认值，返回生效版 spec | `spec` 或 `specPath` → 生效 spec + `warnings` |
+| `parse_midi` | 用 `@tonejs/midi` 解析 MIDI，可附 `meta.json` 补充元信息、歌词、段落 | `midi`（路径或对象）/ `midiBase64` + `meta` → `SongData` |
+| `render_cover` | 渲染封面 PNG | `spec` / `specPath` + `out` → PNG |
+| `render_still` | 渲染正片静帧 PNG；默认取 `output.stillAtSec`，也可传 `atSec` / `frame` | `spec` / `specPath` + `song` + `out` → PNG |
+| `render_video` | 渲染 MP4（H.264）；配置音频后经 ffmpeg 封装 AAC | `spec` / `specPath` + `song` + `out` → MP4 + ffprobe 事实 |
+| `inspect_frame` | 返回图片 / 视频的真实尺寸、帧数、时长等；视频可用 `out` 抽帧到图片 | `path`，以及图片可选的 `atSec` / `out` → 文件事实与产物 |
+
+工具详情、参数与返回字段见 [docs/TOOLS.md](docs/TOOLS.md)；参数和返回值的权威定义在 `schemas/tool-input.schema.json` 与 `schemas/tool-output.schema.json`。
+
+## 7 个内置区块
+
+| 块 id | 职责 | 主要可定制项（`blocks.<id>.props` / `style`） |
+| --- | --- | --- |
+| `cover` | 封面 | `title`、`artist`、`album`、`meta`、`paragraphs`、`quote`、`background`（图片或纯色、裁切、位置、叠层）、`logo`、`accentBar` |
+| `header` | 顶栏 | 品牌 / logo、段落标签、BPM、拍号、小节进度、时钟、进度条；各元素可用开关收起 |
+| `midiRoll` | 音轨卷轴 | 每屏小节数（`rules.barsPerScreen`）、固定播放指针 `rules.playheadX`、音高轴、音名、轨道行高与过渡、空轨隐藏、网格与拍点 |
+| `lyrics` | 歌词 / 乐评侧栏 | 当前句、译文、下一句、行进度；内容来自 `song.lyrics`（`meta.json` 时间戳） |
+| `footer` | 页脚 | 左右文案 |
+| `endCard` | 片尾卡 | 文案、段落、背景、logo，结构与封面共享 token 体系 |
+| `overlay` | 叠加层 | 可选环境粒子、画框等；不参与布局占位 |
+
+- 每个块都有 `enabled`、`props`、`style`；`blocks.order` 决定顺序，未列出的块会被跳过并得到校验 warning。
+- 所有内置区块从 `theme` / `layout` / `blocks.*.props` / `style` 读视觉值；组件默认值只在 `src/spec/defaults.ts`。
+- 代码级扩展：`registerBlock(name, component)` 注册自定义块，再把它加进 `blocks.order` 与 `blocks.<name>`。未知块 id 只有在当前进程注册过才会渲染，否则被忽略并产生校验 warning。详见 [docs/SPEC.md](docs/SPEC.md#extending)。
+
+## 30 秒快速上手
+
+需要 **Node.js ≥ 20** 与 npm。`ffmpeg` / `ffprobe` 可选：用于音频封装与视频事实探测；没有 ffprobe 时回退为字节数 / 尺寸信息。
+
+```bash
+npm install
+npm run demo               # 构建 + 生成合成 MIDI + 解析 + 封面 + 静帧 + 视频 + inspect（串行）
+npm run demo:alternate     # 同一 MIDI 换主题 / 版式 → alternate.png、alternate-cover.png + 像素对比
+npm run verify             # 可复算验收 → out/verify-report.json
+npm test                   # 19 个 node:test 测试（schema、合并、解析、CLI、MCP、inspect）
+```
+
+`npm run demo` 写出：
+
+| 产物 | 内容 |
+| --- | --- |
+| `out/demo/cover.png` | 由 `examples/demo/spec.json` 渲染的 1920×1080 封面 |
+| `out/demo/still.png` | 1920×1080 正片静帧（`output.stillAtSec`，5 条轨道、歌词、播放指针） |
+| `out/demo/demo.mp4` | 1920×1080、30 fps、H.264、22.47 s / 674 帧、无声 |
+| `out/demo/summary.json` | 解析、渲染与 inspect 的结果与指标 |
+
+`npm run demo:alternate` 写出 `out/demo/alternate.png`、`out/demo/alternate-cover.png` 与 `out/demo/alternate-summary.json`。`npm run verify` 不重新渲染：它检查已构建的 demo、跑 CLI 与 MCP smoke、用 Ajv 验 schema、逐像素对比 PNG、扫描 `src/` 的禁用词与硬编码 hex 色值（只允许 `src/spec/defaults.ts` 出现默认色值），并扫描发布文本里的本机用户名 / 绝对路径，结果写入 `out/verify-report.json`。
+
+首次渲染会下载 Remotion 的 Chrome Headless Shell（缓存到 `node_modules/.remotion`），需要联网一次。渲染按设计串行：**不要对同一输出目录并行跑多个渲染**。Windows 上 Remotion / ffmpeg 的临时文件放在 `<cwd>/out/tmp/` 并自动清理，避免系统 temp 的权限问题；`out/` 全部不入库。
+
+## MCP server 配置
+
+`npm run build` 后把任意 stdio MCP host 指向 `dist/mcp/server.js`。用你机器上的绝对路径填 `args`：
+
+```json
+{
+  "mcpServers": {
+    "midi-breakdown-kit": {
+      "command": "node",
+      "args": ["<path-to-kit>/dist/mcp/server.js"],
+      "cwd": "<path-to-kit>"
+    }
+  }
+}
+```
+
+MCP 使用官方 `@modelcontextprotocol/sdk`，stdio JSON-RPC，无 HTTP 服务、无端口。9 个工具都声明 `inputSchema` 与 `outputSchema`，错误以 `isError: true` + 信封文本返回。可直接 `npm run mcp`；`node scripts/mcp-smoke.mjs` 会走 `initialize` → `tools/list` → `tools/call` 并写入 `out/mcp-smoke.json`。
+
+## CLI（机器通信）
+
+```bash
+node dist/cli/index.js describe_capabilities
+node dist/cli/index.js get_schema --json '{"name":"spec"}'
+node dist/cli/index.js validate_spec --spec examples/demo/spec.json
+node dist/cli/index.js parse_midi --midi examples/demo/demo-music.mid --meta examples/demo/meta.json --out examples/demo/song.json
+node dist/cli/index.js render_still --spec examples/demo/spec.json --song examples/demo/song.json --out out/demo/still.png
+echo '{"name":"input","tool":"render_video"}' | node dist/cli/index.js get_schema -
+```
+
+stdout 永远是一行 JSON（出错也一样），stderr 是进度与诊断。输入可用 `--json '{...}'`、JSON 文件位置参数、`--input file.json` 或 `-` 读 stdin。便捷参数：`--spec`（spec 路径或内联 JSON）、`--song`（载入为 `song`）、`--at-sec`、`--frame`、`--out`；其他 kebab-case 参数映射为 camelCase 工具参数。`ok: true` 时退出码 `0`，否则 `1`。Windows PowerShell 下不要用 `>` 重定向 stdout（会写成 UTF-16）；用 Node `spawnSync` 捕获或另行转成 UTF-8。
+
+## TypeScript API
+
+包入口导出 `dispatchTool`、`resolveSpec`、`parseMidi`、渲染函数、`registerBlock` 与全部类型（`dist/api.d.ts`）。MCP、CLI 和 TS API 共用 `src/tools/index.ts` 的同一套实现。
+
+```ts
+import { dispatchTool, resolveSpec, parseMidi, registerBlock } from "midi-breakdown-kit";
+
+const parsed = await dispatchTool("parse_midi", { midi: "examples/demo/demo-music.mid", meta: "examples/demo/meta.json" });
+const rendered = await dispatchTool("render_still", {
+  specPath: "examples/demo/spec.json",
+  song: parsed.song,
+  out: "out/demo/still.png",
+});
+if (!rendered.ok) throw new Error(`${rendered.code}: ${rendered.message}`);
+```
+
+自定义区块的组件签名示例：
+
+```ts
+import { registerBlock } from "midi-breakdown-kit";
+
+registerBlock("myBadge", ({ blockProps, blockStyle, theme }) => (
+  <div style={{ color: theme.colors.accent, ...blockStyle }}>{blockProps.text}</div>
+));
+```
+
+## Spec 速览与可定制约定
+
+```json
+{
+  "schemaVersion": "0.1",
+  "project": {
+    "id": "demo-eight-bars",
+    "title": "八小节拆解",
+    "artist": "Demo Synth Quartet",
+    "copy": { "brand": "MIDI BREAKDOWN / DEMO 01", "lyricsLabel": "SCORE NOTES" }
+  },
+  "theme": {
+    "colors": { "bg": "#E9F0E2", "ink": "#0E2117", "accent": "#C4E45A", "rollBg": "#081F15" },
+    "fonts": { "display": "\"Bahnschrift\", \"Segoe UI\", Arial, sans-serif", "body": "\"Georgia\", \"Songti SC\", SimSun, serif" }
+  },
+  "layout": { "width": 1920, "height": 1080, "fps": 30, "columns": { "left": 520, "right": 1240 } },
+  "blocks": {
+    "order": ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay"],
+    "cover": {
+      "enabled": true,
+      "props": {
+        "title": "八小节拆解",
+        "background": { "image": "cover-bg.svg", "color": "#061C13", "fit": "cover" },
+        "logo": { "src": "logo.svg", "position": "bottom-right", "width": 84 }
+      },
+      "style": {}
+    }
+  },
+  "rules": { "barsPerScreen": 3, "emptyTrackHideSec": 5, "playheadX": 380 },
+  "motion": { "transitionSec": 0.25, "particles": { "enabled": true } },
+  "output": { "resolution": null, "fps": 30, "codec": "h264", "crf": 20, "audio": null, "stillAtSec": 9.8 }
+}
+```
+
+上面只是速览；权威定义是 `schemas/spec.schema.json`，完整字段解释见 [docs/SPEC.md](docs/SPEC.md)，`resolve_spec` 可以看到深合并后的最终结果。
+
+配置组一览：`project`（id / title / artist / album / copy）；`theme`（可任意扩展的 token map：`colors`、`fonts`、`textures`、`tracks` 以及自定义组）；`layout`（`width`、`height`、`fps`、`margin`、`safeArea`、`columns`、`rowHeight`、`gaps`、`page`、`cover`、`endCard`）；`blocks`（`order` + 每块 `enabled` / `props` / `style`）；`rules`（`emptyTrackHideSec`、`barsPerScreen`、`labelStrategy`、`noteNameMinGapPx`、`noteNameMinDurSec`、`playheadX` 等）；`motion`；`output`（`resolution`、`fps`、`codec`、`crf`、`bitrate`、`audio`、`includeAudio`、`stillAtSec`）；可选的 `audio` 与内嵌 `song`。
+
+可定制约定：
+
+- **`null` = 禁用，`false` = 关闭。** 例：`"cover": null` 禁用封面块；`enabled: false`、`includeAudio: false` 关闭对应开关。
+- **对象深合并，数组整体替换。** 对象覆盖默认值；`blocks.order`、`paragraphs`、`meta`、`rules.labelStrategy.priority` 这类数组按整组替换。
+- **未知 token 允许并透传。** `theme` 里的自定义组、额外顶层键、额外块 id 都会保留，便于携带你自己的设计系统数据；未注册的未知块不会渲染，只会产生校验 warning。
+- **`layout.width` / `layout.height` 是画布、块坐标与画幅的唯一来源。** 16:9、4:3、竖屏等都由 spec 决定，组件里不写死坐标或颜色。
+- **`blocks.order` 控制顺序。** 未列出的块会被跳过（`enabled` 依然生效）；`blocks.<id>.style` 是 CSS-like 任意对象，最终以 inline style 叠加在块根节点上。
+
+## Demo 说明
+
+Demo **100% 合成、原创，采用 CC BY 4.0**：`scripts/generate-demo.mjs` 用 `@tonejs/midi` 写出 8 小节 / 104 BPM / 4/4 的 MIDI，五条 GM 轨道分别是 lead square、synth bass、electric piano、string pad 与 GM 鼓通道 9。不含任何真实歌曲、音频、专辑封面、第三方 logo 或借用歌词；文案都在 `examples/demo/spec.json` 与 `examples/demo/meta.json`。
+
+- [examples/demo/spec.json](examples/demo/spec.json)：深绿 + 荧光青柠、左对齐封面、同心环封面图、每屏 3 小节。
+- [examples/demo/alternate.spec.json](examples/demo/alternate.spec.json)：暖纸 + 陶土色、居中衬线封面、logo 左下、每屏 2 小节、页脚关闭、粒子关闭、无歌词译文。**同一套组件、同一份 MIDI，完全不同的观感。**
+- [examples/demo/logo.svg](examples/demo/logo.svg)、[examples/demo/logo-alt.svg](examples/demo/logo-alt.svg)、[examples/demo/cover-bg.svg](examples/demo/cover-bg.svg) 是原创 demo 素材（CC BY 4.0），由 spec 引用，绝不在组件里写死。
+
+`npm run verify` 不重新渲染：它检查已构建的 demo、跑 CLI 与 MCP smoke、用 Ajv 验 schema、逐像素对比 PNG、扫描 `src/` 的禁用词与硬编码 hex 色值（只允许 `src/spec/defaults.ts` 出现默认色值），并扫描发布文本里的本机用户名 / 绝对路径，结果写入 `out/verify-report.json`。
+
+## 项目目录
+
+```
+midi-breakdown-kit/
+├─ src/
+│  ├─ spec/        spec 类型、全部默认值、深合并、Ajv 校验、块默认值
+│  ├─ midi/        @tonejs/midi → SongData、GM 鼓 / 音色映射、音名
+│  ├─ render/      Remotion bundle + renderStill/renderMedia、ffmpeg mux、ffprobe、inspect
+│  ├─ engine/      Root composition、时间线、块注册表、内置区块
+│  ├─ tools/       MCP / CLI / TS API 共用的单一实现
+│  ├─ mcp/         官方 SDK stdio server
+│  ├─ cli/         机器传输层
+│  ├─ test/        node:test 测试
+│  └─ api.ts       公共 TypeScript 接口
+├─ schemas/        spec / tool-input / tool-output JSON Schema（draft 2020-12）
+├─ examples/demo/  合成 MIDI、meta、song、两套 spec、原创 SVG 素材（CC BY 4.0）
+├─ scripts/        generate-demo、demo、alternate、verify、mcp-smoke
+├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md
+├─ skill/          SKILL.md（可选 agent skill 说明）
+├─ .github/workflows/ci.yml
+├─ README.md / README.zh-CN.md
+└─ LICENSE（CC BY 4.0） / NOTICE.md
+```
+
+## 诚实范围
+
+- **没有人类 UI，也没有模板画廊。** 使用者是 AI 或构建脚本。
+- **Demo 没有音频。** 视频默认无声。若 `output.audio`（或 `spec.audio` / `song.audio`）指向本地音频且 `includeAudio` 为 true，视频会用 ffmpeg 封装 AAC；这条路径没有被无声 demo 端到端验证，需要真实音频文件实测。
+- **歌词不会自动对齐。** `parse_midi` 不做语音识别或强制对齐；`lyrics` 只来自 `meta.json` 里的时间戳（没有就缺省）。段落只来自 MIDI marker 或 `meta.json`，不编造。
+- **没有新做动画风格。** 动效克制：封面到正片的交接、固定播放指针的滚动 MIDI roll、轻量翻页 / 高亮过渡、可选环境粒子。块是 DOM / CSS，没有 WebGL / 3D。
+- **其他画幅未 e2e。** 16:9 的 1920×1080 demo 是自动验收目标；其他画幅由 `layout.width` / `layout.height` 与 `layout.cover` / `layout.endCard` 驱动，未纳入自动视觉测试。
+- **Remotion 使用自己的许可（Remotion License，source-available）。** 它不属于本仓库的 CC BY 4.0 许可范围，个人 / 小团队免费，公司可能需要商业许可，详见 [NOTICE.md](NOTICE.md)。
+- CI 工作流已写入 `.github/workflows/ci.yml`，但尚未在 GitHub 上真实运行。
+
+## License
+
+本仓库的原创内容——源代码、文档、demo MIDI、demo 文案、SVG 素材、设计 spec 与生成的 demo 渲染物——采用 **Creative Commons Attribution 4.0 International（CC BY 4.0）**，见 [LICENSE](LICENSE)。第三方组件保持各自的许可（其中 Remotion 使用 Remotion License，不在 CC BY 4.0 范围内），详见 [NOTICE.md](NOTICE.md)。
+
+**署名要求：** 分享或改编时请保留 **“Alpherg / MidiFrame”** 署名，附上本仓库链接（<https://github.com/AlphergllnCc/MidiFrame>）与许可链接（<https://creativecommons.org/licenses/by/4.0/>），并注明是否做了修改。建议格式：
+
+```text
+midi-breakdown-kit / MidiFrame by Alpherg — https://github.com/AlphergllnCc/MidiFrame — licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+```
+
+`examples/demo/` 下的合成 MIDI、文案与原创 SVG 素材随仓库统一采用 **CC BY 4.0**。
+
+---
+
+[English version](README.md)

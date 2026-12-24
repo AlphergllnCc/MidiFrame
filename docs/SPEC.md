@@ -1,0 +1,290 @@
+# Spec reference (`schemaVersion: "0.1"`)
+
+The spec is the only design surface. If a value affects pixels, copy, timing or encoding, it belongs in the spec (or in a theme token it reads). The machine-readable source of truth is [`schemas/spec.schema.json`](../schemas/spec.schema.json); call `get_schema name="spec"` for the exact same schema. Defaults for every field live in [`src/spec/defaults.ts`](../src/spec/defaults.ts) and are visible via `resolve_spec`.
+
+## Contents
+
+1. [Lifecycle](#lifecycle)
+2. [Merge and disabling rules](#merge-and-disabling-rules)
+3. [Top-level fields](#top-level-fields)
+4. [Theme](#theme)
+5. [Layout](#layout)
+6. [Blocks](#blocks)
+7. [Rules](#rules)
+8. [Motion](#motion)
+9. [Output and audio](#output-and-audio)
+10. [Embedded song / SongData](#embedded-song--songdata)
+11. [Assets and paths](#assets-and-paths)
+12. [Extending](#extending)
+
+## Lifecycle
+
+```
+parse_midi ──► SongData (examples/demo/song.json)
+                    │
+spec.json ──► validate_spec ──► resolve_spec (effective spec; defaults filled)
+                    │                 │
+                    └────────────┬────┘
+                                 ▼
+               render_cover / render_still / render_video
+                                 ▼
+                            inspect_frame
+```
+
+`render_cover` needs only a spec. `render_still` / `render_video` need a `SongData` object (pass `song` or use `spec.song`; `parse_midi --out` writes one). The song is intentionally separate from the design spec so the same spec can be reused with another MIDI.
+
+## Merge and disabling rules
+
+| Input | Meaning |
+| --- | --- |
+| object | deep-merged over defaults, recursively. Unknown keys are preserved and passed through. |
+| array | **replaces** the default/previous array as a whole (`blocks.order`, `meta`, `paragraphs`, `rules.labelStrategy.priority`, …). |
+| `null` on `blocks.<id>` | disables the block (same effect as `enabled:false`); it is omitted from rendering. |
+| `false` | turns a boolean feature off (`enabled:false`, `includeAudio:false`, `showGrid:false`, `particles.enabled:false`). |
+| unknown token keys | allowed on `theme` and other open maps; preserved in the resolved spec for custom blocks/design systems. |
+| unknown block id | ignored by the renderer; `validate_spec` reports a warning; it renders only after `registerBlock(name, component)`. |
+| block present but not in `blocks.order` | not rendered; `validate_spec`/`resolve_spec` warn. |
+| `null` for most other fields | either "unset → inherit default/derived value" (e.g. `cover.title`, `output.resolution`, `output.audio`) or invalid where the schema requires a concrete value. |
+
+`resolve_spec` returns `spec` (effective), `defaults`, `warnings`; `validate_spec` returns `valid`, `issues` (`{path, message, keyword?, severity}`), `summary`. Paths use JSON Pointer (`/layout/width`, `/blocks/order`).
+
+## Top-level fields
+
+| Field | Required | Purpose |
+| --- | --- | --- |
+| `schemaVersion` | yes | Must be `"0.1"`. |
+| `project` | yes | Identity and copy: `id`, `title`, `artist`, `album`, `copy`. |
+| `theme` | yes | Design tokens: colors, fonts, weights, spacing, alpha, textures, radii, shadows, per-track colors, arbitrary custom groups. |
+| `layout` | yes | Canvas size, fps, margins, safe area, columns, row heights, page/roll metrics, cover/end-card typography. |
+| `blocks` | yes | `order` array + one entry per block id with `enabled`, `props`, `style`. |
+| `rules` | no | MIDI roll behavior: empty-track hiding, bars per screen, note labels, playhead, lyric lead. |
+| `motion` | no | Durations, easing, particle settings. |
+| `output` | no | Resolution/fps/codec/crf/bitrate/audio/still frame defaults. |
+| `song` | no | Embedded `SongData` (alternative to passing `song` to render tools). |
+| `audio` | no | Spec-level audio shortcut (path or audio object); see [Output and audio](#output-and-audio). |
+
+Any additional top-level key is allowed and passed through untouched.
+
+`project.copy` (all optional strings/arrays unless noted; defaults shown):
+
+| Key | Default | Used by |
+| --- | --- | --- |
+| `brand` | `"MIDI BREAKDOWN"` | header brand; fallback cover accent-bar text |
+| `kicker` | `""` | cover/end-card fallback kicker |
+| `paragraphs` | `[]` | cover fallback paragraphs |
+| `quote` | `""` | cover fallback quote |
+| `endTitle` | `""` | end-card title fallback (`project.title` wins if set) |
+| `endParagraphs` | `[]` | end-card fallback paragraphs |
+| `footer` | `""` | footer left / end-card footer fallback; `""` hides it |
+| `footerRight` | `""` | footer right |
+| `instrumentalNote` | `"Instrumental"` | lyrics block when no timed lyric is active |
+| `lyricsLabel` | `"LYRICS"` | lyrics kicker |
+| `nextLabel` | `"NEXT"` | lyrics "next line" label |
+| `emptyRoll` | `"No active tracks"` | MIDI roll empty state |
+
+Block `props` override these fallbacks per block. A literal `null`/`""` for optional copy hides that element.
+
+## Theme
+
+`theme` is an open token map. The built-in groups below are known to the schema and default components; add any other group/token and read it from a custom block.
+
+| Group | Type | Notes |
+| --- | --- | --- |
+| `colors` | string map | Any CSS color. Built-in names: `bg`, `surface`, `ink`, `muted`, `hairline`, `accent`, `accentDeep`, `accentInk`, `coverBg`, `coverInk`, `coverBody`, `coverMuted`, `coverLine`, `coverAccent`, `endBg`, `endInk`, `endBody`, `endMuted`, `endAccent`, `rollBg`, `rollLane`, `rollBorder`, `rollLaneBorder`, `rollText`, `rollMuted`, `rollFaint`, `rollGrid`, `rollBeat`, `rollBar`, `rollAxis`, `note`, `noteBass`, `noteDrum`, `noteLabel`, `noteLabelOnDrum`, `playhead`, `sectionPillBg`, `sectionPillInk`, `progressTrack`, `progressFill`, `particles`, `frame`. Extra keys are passed through. |
+| `fonts` | string or `{src, family?}` | CSS font stack string, or a local font file (relative to the spec) + optional family name. The demo uses system/serif stacks only; no fonts are bundled. |
+| `fontWeights` | number map | Read by components for display/body/UI weights. |
+| `spacing`, `radii`, `shadows`, `alpha` | map | Shared design tokens read by built-ins/custom blocks. |
+| `textures` | string map | CSS backgrounds: `stage` (content backdrop), `cover` (scrim over cover background), `end` (end-card texture). |
+| `tracks` | slug → CSS color | Per-track note/label color. Slug is the kebab-case track id computed by `parse_midi` (e.g. `lead-synth`, `drum-kit`; demo). Missing entries fall back to `note` / `noteBass` / `noteDrum`. |
+
+Component rules: built-in blocks contain **no hex colours, copy, coordinates or asset paths**. The only default colour literals are in `src/spec/defaults.ts` (and schemas for documentation); tests scan `src/` (excluding defaults) and `verify` fails on hits.
+
+## Layout
+
+`layout.width` / `layout.height` define the canvas (1920×1080 demo; set 1440×1080 for 4:3, etc.) and drive the composition size and block geometry. `output.resolution` can request a different render size (validated: aspect must match the layout; a warning is emitted if it does not).
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `width`, `height` | 1920, 1080 | Source canvas; cover proportions, columns, roll all derive from these. |
+| `fps` | 30 | Timeline fps; `output.fps` may override for render (defaults to this). |
+| `margin` | `{top:28,right:28,bottom:24,left:28}` | Outer frame padding. |
+| `safeArea` | `{top:48,right:64,bottom:40,left:64}` | Content-safe insets inside the frame. |
+| `columns` | `{left:520,right:1240,gap:32}` | Left panel width, right roll start x, gap. |
+| `rowHeight` | `{header:84,footer:40,laneGap:12,laneMin:96,transitionSec:0.2}` | Header/footer heights, minimal lane height, empty-lane transitions. |
+| `gaps` | `{block:14,inline:10,lyricNext:24}` | Vertical rhythm. |
+| `page` | `{width:1240,labelWidth:160,paddingX:18,paddingY:16,noteHeight:16,axisWidth:44,cornerRadius:26,barNumberHeight:26}` | MIDI roll page metrics. |
+| `cover` | `coverLayout` | Cover typography/spacing: `align` (`left`/`center`/`right`), `contentTop`, `textWidth`, `bodyWidth`, `titleSize`, `titleGap`, `kickerSize`, `kickerGap`, `kickerTracking`, `artistSize`, `artistGap`, `ruleGap`, `metaGap`, `bodyGap`, `bodySize`, `bodyLineHeight`, `paraGap`, `quoteGap`, `quoteSize`, `accentBarWidth`, `accentInsetTop`, `accentInsetBottom`, `accentFontSize`, `accentTracking`, `logoWidth`, `logoInset`. Defaults in `defaults.ts`. |
+| `endCard` | `{titleSize:96}` (demo overrides) | End-card title size. |
+
+## Blocks
+
+`blocks.order` is the ordered list of block ids to render. `blocks.<id>` accepts `{enabled?: boolean, props?: object, style?: cssStyle}`. `style` is a React inline-style object (camelCase CSS, e.g. `{ background: "#111", padding: 24, fontSize: "1.2em" }`) applied to the block root, overriding component values. It is **not** raw HTML/CSS text; no `dangerouslySetInnerHTML` is used. Unknown CSS properties pass through to React's style object.
+
+Defaults: cover, header, midiRoll, lyrics, footer, endCard, overlay.
+
+### `cover`
+Rendered as its own composition (`MidiBreakdownCover`) for `render_cover`, and as the opening phase of the video/still timeline.
+
+| Prop | Default | Meaning |
+| --- | --- | --- |
+| `kicker` | `null` → `project.copy.kicker` | Small top label. |
+| `title` | `null` → `project.title` | Main title. |
+| `artist` | `null` → `project.artist` | Artist line. |
+| `album` | `null` → `project.album` | Album line (used in dot-separated meta). |
+| `meta` | `null` → auto `[bars, BPM, meter, "N TRACKS"]` from the embedded song if present | Array of short facts. |
+| `paragraphs` | `null` → `project.copy.paragraphs` | Body paragraphs. |
+| `quote` | `null` → `project.copy.quote` | Pull quote (accent bar + italic). |
+| `background` | `{image:null,color:null,fit:"cover",position:"50% 50%",overlay:null,overlayOpacity:1,opacity:1}` | `image`: local path; `color`: CSS background (used alone or under the image); `fit`: cover/contain/fill; `position`: CSS object-position; `overlay`: CSS gradient/image over background; `overlayOpacity`; `opacity` (image/color layer). Without either, falls back to `theme.colors.coverBg` + `theme.textures.cover`. |
+| `logo` | `null` | `{src, position: "top-left"|"top-right"|"bottom-left"|"bottom-right", width?, opacity?}`; local image path. |
+| `accentBar` | `{enabled:true,side:"right",text:null}` | Vertical accent strip: `left` or `right`, optional rotated text (falls back to brand + project id). |
+
+### `header`
+A one-line status bar over the content area.
+
+| Prop | Default | Meaning |
+| --- | --- | --- |
+| `brand` | `null` → `project.copy.brand` | Left brand text. |
+| `logo` | `null` | Optional logo `{src, width?, opacity?}` shown next to the brand. |
+| `showBrand`, `showSection`, `showTempo`, `showMeter`, `showBarCounter`, `showClock`, `showProgress` | `true` | Toggle each element. |
+| `labels` | `{bpm:"BPM",bars:"BARS",section:"SECTION"}` | Localizable labels. |
+
+The section pill shows the current section label; progress bar shows current bar within the song. Clock shows `content time / total content duration`, plus total duration.
+
+### `midiRoll`
+The right-hand note grid. Geometry: fixed playhead at x = `rules.playheadX` inside the page; time maps linearly to x at the playhead; the window shows `rules.barsPerScreen` bars (page width = `layout.page.width`, scaled to the available column). Notes are **not quantized**: start/duration/velocity come from the MIDI; rests are whitespace.
+
+| Prop | Default | Meaning |
+| --- | --- | --- |
+| `showBarNumbers` | `true` | Bar numbers at the top of the grid. |
+| `showBeatGrid` | `true` | Beat/bar grid lines. |
+| `showPitchAxis` | `true` | Per-lane pitch labels on the left axis. |
+| `showTrackInfo` | `true` | Track label, instrument name, note count. |
+| `emptyText` | `null` → `project.copy.emptyRoll` | Text when no lane is active. |
+
+Behavior from `rules`/`theme`:
+- **Empty-track hiding**: `rules.hideEmptyTracks` + `rules.emptyTrackHideSec` (default 5 s). A track with no note in the trailing window is removed from the layout entirely (not shrunk/left empty), with `rowHeight.transitionSec` row-height transition. Tracks return when notes reappear. Empty tracks are never listed in the demo song because all five are active within the window at the sampled times.
+- **Track colors**: `theme.tracks[slug]`, else role-based `note` / `noteBass` / `noteDrum`.
+- **Note names**: `rules.labelStrategy` ∈ `sparse` (default: inside notes when they fit and are spaced ≥ `noteNameMinGapPx`; only same-onset highest note when collisions), `top` (names in the lane header area), `all`, `none`. `noteNameMinDurSec` filters very short notes. Notes carry at most one name; drum notes use GM drum names when available (`Crash`, `Hat`, `Kick`, `Open Hat`, …).
+- **Playhead**: fixed x (`rules.playheadX`), width `rules.playheadWidth`; it does not move with time.
+
+### `lyrics`
+Left-panel "liner notes" card. The active line is the timed lyric whose `[startSec - lyricsLeadSec, endSec)` contains the content time; if none, the block shows `project.copy.instrumentalNote`.
+
+| Prop | Default | Meaning |
+| --- | --- | --- |
+| `label` | `null` → `project.copy.lyricsLabel` | Small kicker. |
+| `showNext` | `true` | Show the next line preview. |
+| `showTranslation` | `true` | Show `translation` when present. |
+| `showLineProgress` | `true` | Show `n / total` line counter. |
+| `emptyText` | `null` | Replaces `project.copy.instrumentalNote` when there are no lyrics at all. |
+
+Lyrics come only from `SongData.lyrics` (from `meta.json`); `parse_midi` never invents or aligns text. Without timed lyrics the panel stays in its empty/instrumental state (in the demo, every time window has lyrics except gaps outside lines).
+
+### `footer`
+| Prop | Default | Meaning |
+| --- | --- | --- |
+| `left` | `null` → `project.copy.footer` | Bottom-left line. |
+| `right` | `null` → `project.copy.footerRight` | Bottom-right line. |
+
+Empty strings hide the respective side; disabling the block hides the whole footer.
+
+### `endCard`
+Rendered as the closing phase of the video timeline. Props: `kicker`, `title`, `artist`, `album`, `paragraphs`, `footer`, `logo`, `background` — same shapes as cover, with fallbacks to `project.copy.endTitle` / `endParagraphs` / `footer`. The title defaults to `project.title`; `project.copy.endTitle` is used when set. Defaults: `kicker:null,title:null,artist:null,album:null,paragraphs:null,footer:null,logo:null,background:{…}`.
+
+### `overlay`
+Sits on top of the content area (after all blocks in the order). Props: `opacity` (default 1) and `frame` (default `false`: draw an accent frame inset by the overlay geometry). Ambient particles are controlled by `motion.particles`, not by this block.
+
+## Rules
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `emptyTrackHideSec` | 5 | Trailing seconds without notes before a lane is removed. |
+| `hideEmptyTracks` | true | Master switch for removing empty lanes. |
+| `barsPerScreen` | 3 | Bars visible per roll page (1–8). The roll pages through the song; content duration follows the song. |
+| `labelStrategy` | `"sparse"` | `sparse` \| `top` \| `all` \| `none`. |
+| `noteNameMinGapPx` | 36 | Minimum horizontal gap used by sparse labels. |
+| `noteNameMinDurSec` | 0.16 | Notes shorter than this are not named. |
+| `playheadX` | 380 | Fixed playhead x inside the roll page. |
+| `playheadWidth` | 2 | Playhead stroke width. |
+| `lyricsLeadSec` | 0.35 | Seconds a lyric line becomes active before its start. |
+
+`rules.labelStrategy` may alternatively be an object `{mode, priority?, …}`? **No** — in `0.1` it is the enum above. Any additional rule keys are allowed; extra keys are preserved for custom blocks.
+
+## Motion
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `coverSeconds` | 3 | Cover duration at the start of the video timeline. |
+| `endCardSeconds` | 2.4 | End-card duration at the end. |
+| `transitionSec` | 0.25 | Fade/hand-off duration between opening, content and end. |
+| `pageTransitionSec` | 0.32 | Roll page transition. |
+| `easing` | `"cubic-bezier(0.22, 1, 0.36, 1)"` | CSS easing used by transitions. |
+| `particles.enabled` | true | Ambient particle layer (content area). |
+| `particles.count` | 16 | 0–120. |
+| `particles.opacity` | 0.5 | 0–1. |
+| `particles.seed` | 7 | Deterministic seed → identical frames across runs. |
+| `particles.speed` | 0.35 | Movement speed. |
+| `particles.sizeMin` / `sizeMax` | 2 / 5 | Dot size range in px. |
+
+Timeline: `coverSeconds` + content duration (= last bar end; `max(last note, last bar end)` for the demo) + `endCardSeconds`. For the demo: 2.0 + 18.4615 + 2.0 = 22.4615 s → 674 frames at 30 fps (22.4667 s). `output.stillAtSec` is in **whole-composition seconds** (cover included): demo 9.8 s is frame 294, content time 7.8 s (bar 4, section B, five lanes live) — pick `coverSeconds + desired content time`.
+
+## Output and audio
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `resolution` | `null` → layout size | `"1920x1080"` or `{width,height}`; drives render size. |
+| `fps` | `null` → `layout.fps` | Render fps (≤ 120). |
+| `codec` | `"h264"` | `h264` \| `h265` \| `vp8` \| `vp9` \| `av1`. |
+| `crf` | 20 | H.264 quality (0–51); ignored when `bitrate` is set. |
+| `bitrate` | `null` | e.g. `"4M"`; when set, Remotion uses `videoBitrate`. |
+| `audio` | `null` | `null` \| path string (via spec-level `audio`/`song.audio`) \| `{path, offsetSec?, gainDb?, bitrate?, loop?}`. |
+| `includeAudio` | true | If false, the video stays silent even when audio is configured. |
+| `stillAtSec` | `null` → 0 | Default time for `render_still` when `atSec` is not given. |
+| `jpegQuality` | 90 | Used only for JPEG output / Remotion's internal frames. |
+
+Video is always rendered **silent first** (H.264, `yuv420p`); when audio is configured and `includeAudio` is true, ffmpeg muxes it (`-c:v copy -c:a aac -ar 48000 -movflags +faststart`, `-ss` offset via `offsetSec`, `-af volume=<gainDb>dB`, optional `-stream_loop -1`). Only `.mp4`, `.m4v`, `.mov` outputs support audio muxing (`AUDIO_CONTAINER_UNSUPPORTED` otherwise); missing ffmpeg yields `FFMPEG_NOT_FOUND`. `render_cover` and `render_still` never mux audio. The demo does not include audio, so the demo MP4 is silent (`hasAudio:false`); muxing code exists but is not exercised by the shipped demo.
+
+Audio path precedence: tool argument `song.audio` → `spec.audio` → `song.audio` → `output.audio`; a string path is normalized to `{path}`. Relative audio paths resolve against the spec directory (or cwd).
+
+## Embedded song / SongData
+
+`SongData` (normalized by `parse_midi`; see `schemas/spec.schema.json#/$defs/song` for the exact schema):
+
+- `schemaVersion`, `durationSec`, `tracks[]`, `notes[]`, `bars[]`, `sections[]`, `lyrics[]`, `audio?`, `meta?`, `tempo{initialBpm, changes[]}`, `source?`.
+- Tracks: `{id, name, index, channel, isDrum, instrument, noteCount}`; drum = GM channel 9 and/or `isDrum` from the MIDI track.
+- Notes: `{trackId, midi, time, duration, velocity, name}` — seconds, **not quantized**.
+- Bars: `{index, startSec, endSec, beats, beatUnit, bpm, beatStartsSec[]}`; the first bar is index 0.
+- Sections: only from MIDI markers or `meta.sections` (labels are author-supplied or the marker text). `startBar`/`endBar` are **zero-based inclusive**; `meta.sections` wins over markers.
+- Lyrics: only `meta.lyrics` entries `{startSec, endSec, text, translation?}`.
+- `meta.json` fields used: `title`, `artist`, `album`, `audio`, `sections`, `lyrics`. Unknown fields are kept in `song.meta`.
+
+No `set_tempo` → 120 BPM with a warning; no `time_signature` → 4/4 with a warning; a first tempo/meter after tick 0 → assume defaults before it with a warning. `parse_midi` accepts a file path, `midiBase64`, and `meta` as a path or object; optional `out` writes `SongData` JSON.
+
+## Assets and paths
+
+- Relative paths are resolved against **the spec file's directory** when a spec was loaded from disk (`specPath`), otherwise against `project.assetBaseDir` if present, otherwise `cwd` / process cwd. The demo therefore uses `"logo.svg"`, `"cover-bg.svg"`, `"demo-music.mid"` relative to `examples/demo/`.
+- Images (cover/end backgrounds, logos) and fonts referenced by a spec are read and inlined (data URLs) before bundling; image files must be ≤ 24 MiB and png/jpg/jpeg/webp/gif/svg/bmp/avif. Remotion's bundle uses `publicDir: null`, so nothing is served from a filesystem path at render time.
+- Output paths (`out`) may be relative (resolved against cwd) or absolute; parent directories are created. Returned artifacts use absolute paths; do not commit them or paste them into release files.
+- `scripts/demo.mjs` and the demo specs use only relative paths; no machine-specific absolute paths are stored in the repo.
+
+## Extending
+
+### Code-level blocks
+
+```ts
+import { registerBlock, type BlockComponent } from "midi-breakdown-kit";
+
+const MyBadge: BlockComponent = ({ blockProps, blockStyle, theme, layout, timeSec, phase }) => (
+  <div style={{ color: theme.colors.accent, fontSize: 20, ...blockStyle }}>{blockProps.label}</div>
+);
+registerBlock("myBadge", MyBadge);            // {replace:true} to override an existing name
+```
+
+- Name pattern: `[A-Za-z][A-Za-z0-9_-]*`; built-ins may be replaced with `registerBlock(name, component, {replace:true})`.
+- Add `"myBadge"` to `blocks.order` and `blocks.myBadge: {enabled:true, props:{label:"…"}, style:{…}}`. The block receives `FrameBlockProps` (`src/spec/types.ts`): `spec`, `song`, `blockId`, `theme`, `layout`, `blockProps` (merged props), `blockStyle`, `timeSec`, `contentTimeSec`, `phase`, `width`, `height`, `fps`, `durationSec`, `frame`, `barIndex`, `barCount`, plus output collectors. Read `src/engine/blocks/*.tsx` for examples.
+- Unknown blocks are ignored unless registered; unknown props on built-ins are ignored; unknown theme tokens are available to custom blocks via `theme`.
+- A custom block must be registered in the same process as the render (e.g. before calling the TS API, or in your MCP host wrapper). It is a code extension, not something a spec can inject by itself.
+
+### Spec-level customization
+
+Everything built-in is overridable from the spec without code: palette (`theme.colors`), fonts (`theme.fonts` / local font files), track colors (`theme.tracks`), textures (`theme.textures`), column widths (`layout.columns`), safe area/margins, row heights, page metrics, cover typography/spacing, canvas size/aspect, block order, each block's `enabled`/`props`/`style`, every piece of copy, rules, motion and output. `examples/demo/spec.json` and `alternate.spec.json` demonstrate this on the same MIDI and the same components.
