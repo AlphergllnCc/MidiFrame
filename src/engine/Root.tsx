@@ -98,6 +98,17 @@ export const Breakdown: React.FC<RootProps> = ({ spec, song }) => {
             );
           })
         : null}
+      {blockActive(spec, "narration") && getBlock("narration") ? (
+        <BlockSlot
+          spec={spec}
+          song={safeSong}
+          blockId="narration"
+          phase={phase}
+          timeSec={timeSec}
+          contentTimeSec={contentTime}
+          timeline={tl}
+        />
+      ) : null}
     </AbsoluteFill>
   );
 };

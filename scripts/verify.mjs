@@ -112,7 +112,7 @@ try {
   const blockNames = (cap?.blocks ?? []).map((b) => b.name ?? b);
   check(
     "cli_describe_capabilities",
-    desc.status === 0 && !descParsed.error && cap?.ok === true && envOk && expectedTools.every((t) => toolNames.includes(t)) && toolNames.length === 9 && blockNames.length === 7 && String(desc.stderr ?? "").trim() === "",
+  desc.status === 0 && !descParsed.error && cap?.ok === true && envOk && expectedTools.every((t) => toolNames.includes(t)) && toolNames.length === 9 && blockNames.length === 8 && blockNames.includes("narration") && String(desc.stderr ?? "").trim() === "",
     `exit ${desc.status}; stdout lines=${descParsed.lines}; stderr bytes=${Buffer.byteLength(desc.stderr ?? "")}; tools=${toolNames.length}; blocks=${blockNames.length}`,
     { tools: toolNames, blocks: blockNames, version: cap?.version, specVersion: cap?.specVersion, stdoutBytes: Buffer.byteLength(desc.stdout ?? "") },
   );

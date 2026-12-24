@@ -169,7 +169,8 @@
       "lyrics",
       "footer",
       "endCard",
-      "overlay"
+      "overlay",
+      "narration"
     ],
     "cover": {
       "enabled": true,
@@ -325,10 +326,11 @@
     }
   },
   "output": {
+    "profile": "preview",
     "resolution": null,
     "fps": 30,
     "codec": "h264",
-    "crf": 20,
+    "crf": null,
     "bitrate": null,
     "audio": null,
     "includeAudio": true,

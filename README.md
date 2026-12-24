@@ -6,17 +6,19 @@
 
 > The primary product is an interface for AI: **MCP tools + JSON Schema + a TypeScript API + a machine-only CLI**. There is no template gallery. A local, single-user **Spec Studio** workbench is included so a human — or an AI driving a browser — can edit the same spec with a live Remotion preview and render from it; it is one more editor over the same engine, not a hosted template site. Palette, typography, copy, cover art, layout, motion, render parameters and block order are all data. The renderer ships defaults, not opinions: every built-in visual value is a `theme` / `layout` / `blocks.*.props` / `style` token you can replace.
 
-[Quick start](#30-second-quick-start) · [MCP setup](#mcp-server) · [AI usage loop](docs/AI_USAGE.md) · [Spec reference](docs/SPEC.md) · [Tools reference](docs/TOOLS.md)
+[Quick start](#30-second-quick-start) · [MCP setup](#mcp-server) · [AI usage loop](docs/AI_USAGE.md) · [Agent skills](skills/README.md) · [Spec reference](docs/SPEC.md) · [Tools reference](docs/TOOLS.md)
 
-> **Windows portable pack (`midi-breakdown-kit-v0.1.0-studio-win64.zip`)**: unzipping does **not** run anything. After unzipping, double-click **`点我启动.bat`** in the root folder (ASCII alias: `start.bat`, same logic). First run needs Node.js ≥ 20 and network access (it installs dependencies; the first render downloads Chrome Headless Shell). It opens `http://127.0.0.1:4399/` in your default browser. `点我先看.txt` is a one-glance note; if Node/npm is missing or startup fails, the console window stays open with the reason.
+> **Windows portable pack (`midi-breakdown-kit-v0.2.0-studio-win64.zip`)**: unzipping does **not** run anything. After unzipping, double-click **`点我启动.bat`** in the root folder (ASCII alias: `start.bat`, same logic). First run needs Node.js ≥ 20 and network access (it installs dependencies; the first render downloads Chrome Headless Shell). It opens `http://127.0.0.1:4399/` in your default browser. `点我先看.txt` is a one-glance note; if Node/npm is missing or startup fails, the console window stays open with the reason.
 
 ## Use it with an agent (30 seconds)
 
-- **Host agent setup (recommended)**: paste the [MCP config](#mcp-server) into `mcpServers` (stdio, `node dist/mcp/server.js`). In Studio, the top-bar **“给 Agent 用 · AI 接入”** panel offers one-click copies of the MCP config, CLI commands and prompt.
-- **Hand the task to an agent**: copy the [agent prompt](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent) → `describe_capabilities` / `get_schema(spec)` → `parse_midi` → `validate_spec` / `resolve_spec` → `render_cover` → `render_still` → `render_video`. Edit the spec only, never components; never invent missing data; return artifacts + metrics + warnings. Full loop: [AI usage guide](docs/AI_USAGE.md).
+- **Host agent setup (recommended)**: paste the [MCP config](#mcp-server) into `mcpServers` (stdio, `node dist/mcp/server.js`, Node ≥ 20, `npm install` first). In Studio, the top-bar **“给 Agent 用 · AI 接入”** panel offers one-click copies of the MCP config, CLI commands and prompt.
+- **Hand the task to an agent**: copy the [agent prompt](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent), or install the [agent skills](skills/README.md) (`midi-breakdown`, `spec-design`, `qa-checklist`, `narration-editor`) into your host's skill folder. Edit the spec only, never components; never invent missing data or narration; return artifacts + metrics + warnings.
+- **Hard gate (preview before 4K)**: `describe_capabilities → get_schema(spec) → parse_midi → validate_spec/resolve_spec → render_cover (optional) → render_still (1080p) → inspect_frame → user confirms the still → render_video profile=preview (1080p, low bitrate) → inspect_frame / extract a frame → user accepts the preview and explicitly says yes → render_video profile=final (3840×2160, high bitrate) → deliver artifacts + metrics + warnings`. **Never render 4K before the still/preview is approved; never silently lower resolution or bitrate.** See [Delivery profiles](#delivery-profiles-preview-1080-and-final-4k-gated) and [skills/midi-breakdown/SKILL.md](skills/midi-breakdown/SKILL.md).
 - **No MCP?** `node dist/cli/index.js describe_capabilities` (one JSON line on stdout) or the TS API (`dist/api.js`). The 3-step self-check is in [AI_USAGE.md](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent).
+- **Narration typed in Studio**: the user writes narration cues on the film timeline in the Studio **解说词** tab → exports Spec JSON (`spec.narration.cues`, **global seconds**) → the agent validates/resolves that spec, renders `render_still` inside a cue to confirm the text, then `render_video profile="preview"` → after acceptance `profile="final"`. **Never invent or rewrite the user's narration.** See [skills/narration-editor/SKILL.md](skills/narration-editor/SKILL.md) and [docs/SPEC.md#narration](docs/SPEC.md#narration).
 
-Panel screenshot: [docs/ui-spec-studio-agent.png](docs/ui-spec-studio-agent.png) — MCP config, CLI commands, prompt and the 3-step self-check, all copy-ready.
+Panel screenshot: [docs/ui-spec-studio-agent.png](docs/ui-spec-studio-agent.png) — MCP config, CLI commands, prompt, the hard-gate workflow and the 3-step self-check, all copy-ready.
 
 ---
 
@@ -26,7 +28,7 @@ Panel screenshot: [docs/ui-spec-studio-agent.png](docs/ui-spec-studio-agent.png)
 2. Call `get_schema name="spec"` → the JSON Schema your spec must satisfy. Call `get_schema name="input", tool="<tool>"` before invoking a tool.
 3. `parse_midi` → normalized `SongData` (`tracks`, `notes`, `bars`, `sections`, `lyrics`). Never invent sections: they come from MIDI markers or `meta.json` only.
 4. `validate_spec` / `resolve_spec` → fix errors; inspect the deep-merged effective spec.
-5. `render_cover` → `render_still` → `inspect_frame` → `render_video` → `inspect_frame`.
+5. `render_cover` (optional) → `render_still` (1080p) → `inspect_frame` → **user confirms the still** → `render_video` with `output.profile: "preview"` (1080p, low bitrate) → `inspect_frame` → **user accepts the preview and explicitly says yes** → `render_video` with `output.profile: "final"` (3840×2160, ≥ 32 Mbps measured) → `inspect_frame`. Never jump to `final` without approval; never silently downgrade.
 6. To change the look, edit only the spec: `theme`, `layout` dimensions, `blocks.order`, `blocks.<id>.{enabled,props,style}`, `project.copy`, `rules`, `motion`, `output`. Re-render. **No component code changes are needed.**
 
 Every tool call returns the same envelope, success or failure:
@@ -54,9 +56,10 @@ Check `ok` first; read payload fields only when `ok === true`. Tool arguments an
 | **TypeScript API** | `midi-breakdown-kit` exports `dispatchTool`, `resolveSpec`, `parseMidi`, render functions, `registerBlock`, and all types (`dist/api.d.ts`). |
 | **CLI** | Machine transport only: JSON file / positional args / stdin, **exactly one JSON line on stdout**, logs and diagnostics on stderr, exit `0`/`1`. |
 | **Renderer** | Real Remotion 4 (`@remotion/renderer`: `bundle` → `selectComposition` → `renderStill` / `renderMedia`), ffmpeg mux for optional audio, ffprobe for facts. |
-| **Blocks** | `cover`, `header`, `midiRoll`, `lyrics`, `footer`, `endCard`, `overlay`; plus `registerBlock(name, component)` and unknown-block pass-through. |
+| **Blocks** | `cover`, `header`, `midiRoll`, `lyrics`, `footer`, `endCard`, `overlay`, `narration`; plus `registerBlock(name, component)` and unknown-block pass-through. |
 | **Demo** | 8 bars of self-generated demo MIDI (CC BY 4.0), green spec and a deliberately different warm serif alternate spec. No third-party song, audio, artwork or lyrics. |
-| **Spec Studio** | Local single-user workbench (`npm run studio`): drag-in MIDI → live `@remotion/player` preview → schema-driven form for theme, layout/rules and block props → export spec → render cover/still/MP4. Screenshot: [docs/ui-spec-studio.png](docs/ui-spec-studio.png). |
+| **Spec Studio** | Local single-user workbench (`npm run studio`) in the W3 Swiss field look: drag-in MIDI → live `@remotion/player` preview → schema-driven form for theme, layout/rules and block props → **解说词 / narration editor on the film timeline** → export spec → agent handoff panel → render cover/still, preview 1080p, and confirmation-gated 4K. Screenshots: [docs/ui-spec-studio-swiss.png](docs/ui-spec-studio-swiss.png), [narration editor](docs/ui-narration-editor.png), [agent panel](docs/ui-spec-studio-agent.png). |
+| **Agent skills** | `skills/` — YAML-frontmatter skills for host agents: `midi-breakdown` (workflow, preview→4K gate, delivery), `spec-design` (theme/layout/blocks/rules), `qa-checklist` (still/preview/4K sign-off), `narration-editor` (user-authored narration cues, global time base, no invention). Add `skills/` to your host's skill directory or paste a `SKILL.md`; see [skills/README.md](skills/README.md). |
 
 ## 30-second quick start
 
@@ -69,7 +72,7 @@ npm run demo:alternate     # same MIDI, alternate theme/layout → alternate.png
 npm run verify             # reproducible acceptance report → out/verify-report.json
 npm test                   # 19 node:test tests (schema, spec merge, parser, CLI, MCP, inspect)
 npm run studio             # build + launch Spec Studio → http://127.0.0.1:4173/
-npm run ui:smoke           # browser smoke of the Studio: live edits, seek/play, upload, export, real cover render
+npm run ui:smoke           # browser smoke (24 checks): columns, seek/play, live edits, agent panel + workflow, narration editor, profile gate, skills, real still + cover render
 ```
 
 `npm run demo` writes:
@@ -87,24 +90,60 @@ First render downloads Remotion's Chrome Headless Shell (cached under `node_modu
 
 ## Spec Studio (local workbench)
 
-![MidiFrame Spec Studio — three-column local workbench](docs/ui-spec-studio.png)
+![MidiFrame Spec Studio — W3 Swiss three-column local workbench](docs/ui-spec-studio-swiss.png)
 
 Spec Studio is a **local, single-user** workbench served by Node on `127.0.0.1` (no cloud, no account, no telemetry). It uses the same spec, the same Remotion composition and the same tool layer as MCP/CLI/API — so what you see is what renders.
 
 - **Left — source:** drop a `.mid` (required), optional audio and optional `meta.json`; pick one of three presets (Deep Green, Warm Paper, Swiss Grid); toggle individual tracks.
 - **Centre — live canvas:** real `@remotion/player` preview of the render composition, play/pause, seek slider, frame/time readout and a cover/film switch. Edits (including a new theme colour or `rules.playheadX`) appear without restarting the server.
-- **Right — inspector:** schema-driven controls for **theme** (colours, fonts), **layout & rules**, and **blocks** (`enabled`, block props); plus a JSON tab for the entire spec (motion, output, custom tokens). Export the current spec as JSON, or copy the AI handoff prompt / MCP config from the top bar.
-- **Actions:** validate spec, render cover PNG, render still PNG, render MP4 — serialized in the local server. `out/ui-spec-studio.png` is the real screenshot captured by the smoke test; `out/ui-smoke.json` is its machine report.
+- **Right — inspector:** schema-driven controls for **theme** (colours, fonts), **layout & rules**, **blocks** (`enabled`, block props) and a dedicated **解说词 (Narration)** tab; plus a JSON tab for the entire spec (motion, output, custom tokens). Export the current spec as JSON, or copy the AI handoff prompt / MCP config from the top bar.
+- **Narration editor (解说词):** a fourth inspector tab edits `spec.narration.cues` against the finished-film timeline (cover / content / end card, global seconds + content time + current bar). 「+ 添加解说词」 starts at the current playhead; edit text, drag a cue to move it, drag either edge handle to trim, click to seek, nudge ±1 frame or snap to 0.1 s, delete; overlapping cues are flagged. The active cue highlights during playback and appears in the live preview. 「导出解说词 JSON」 exports cues only, 「导入解说词」 accepts cues JSON or a full spec, and the main 「导出 Spec JSON」 always includes `narration`. Screenshot: [docs/ui-narration-editor.png](docs/ui-narration-editor.png). The block is on by default; with no active cue the film is pixel-identical to a spec without narration. Fields, validation and the AI loop are in [docs/SPEC.md#narration](docs/SPEC.md#narration) and [skills/narration-editor/SKILL.md](skills/narration-editor/SKILL.md).
+- **Make it yours (W3 design system):** every W3 colour, type stack and spacing token lives in [`studio/src/tokens.css`](studio/src/tokens.css) — change `--field`, `--paper`, `--deep`, `--amber` there to re-theme the whole workbench. Logo paths, product name, kicker, tagline and shortcuts live in [`studio/src/brand.ts`](studio/src/brand.ts) (Alpherg logo: `studio/public/assets/alpherg-logo-{white,dark}.svg`). Presets are plain specs read from `examples/demo/*.spec.json`; copy one to add your own. Layout is split into [`NarrationPanel.tsx`](studio/src/NarrationPanel.tsx), the schema form [`schema-form.tsx`](studio/src/schema-form.tsx), the token sheet and the shell [`App.tsx`](studio/src/App.tsx); see [studio/README.md](studio/README.md) for the map and “how to change X”.
+- **Agent handoff:** a prominent top-bar **“给 Agent 用 · AI 接入”** button (plus a left-column hint) opens the handoff panel: the real MCP config with a copy button, short CLI/API commands, a paste-ready agent prompt, the preview→4K hard-gate workflow and three self-check commands. Screenshot: [docs/ui-spec-studio-agent.png](docs/ui-spec-studio-agent.png).
+- **Actions:** validate spec, render cover PNG, render still PNG, **预览 1080** (default; `profile: "preview"`, CRF 28) and **渲成片 4K** (`profile: "final"`, 48 Mbps hard-CBR) — serialized in the local server. The 4K button asks for confirmation and is meant only after the preview is accepted. `docs/ui-spec-studio.png` is the real screenshot captured by the smoke test; `out/ui-smoke.json` is its machine report.
 
 ```bash
 npm run studio        # npm install → build server + studio → open http://127.0.0.1:4173/
 npm run studio:build  # build only (dist/ui/server.js + dist/studio/)
-npm run ui:smoke      # Playwright: three columns, seek/play, accent + playheadX live diffs, preset switch, MIDI upload, spec export, real cover render
+npm run ui:smoke      # Playwright (24 checks): columns, seek/play, live edits, agent panel + workflow, narration editor + real still with cue text, 4K confirmation gate (mock requests), skills files, real cover render
 ```
 
-`MIDI_STUDIO_PORT=4317` changes the port; `MIDI_STUDIO_NO_OPEN=1` prevents auto-opening a browser. The UI smoke needs the Chrome Headless Shell that Remotion downloads on the first render (or `CHROME_PATH`). **Honest scope:** the schema form covers theme, layout/rules and block props in this MVP; motion, output and arbitrary custom tokens are editable through the JSON tab. Uploading a MIDI replaces the preview song for that session; audio mux remains a render-time option, not something the Studio preview plays. The fast smoke clicks **render cover** for real (Remotion → PNG) and checks the MP4 button is wired; the MP4 path itself is exercised by `npm run demo` (674 frames, 22.47 s; see below), not by the 20-second UI smoke.
+`MIDI_STUDIO_PORT=4173` changes the port (`npm run studio` defaults to 4173; `npm run pack` starts on 4399 and advances if busy); `MIDI_STUDIO_NO_OPEN=1` prevents auto-opening a browser. The UI smoke needs the Chrome Headless Shell that Remotion downloads on the first render (or `CHROME_PATH`). **Honest scope:** the schema form covers theme, layout/rules and block props; motion, output and arbitrary custom tokens are editable through the JSON tab. Uploading a MIDI replaces the preview song for that session; audio mux remains a render-time option, not something the Studio preview plays. The fast smoke clicks **render still** (with a narration cue visible) and **render cover** for real (Remotion → PNG); for video it intercepts `/api/render` to assert the confirmation gate and the exact `profile` sent (`final` only after confirm, otherwise `preview`) — it does not render a film inside the smoke. Film rendering is covered by `npm run demo` (674 frames, 22.47 s, preview 1080p); the 4K profile is covered by the measured sample below.
 
-**From the Windows pack (`midi-breakdown-kit-v0.1.0-studio-win64.zip`):** install Node.js ≥ 20, unzip anywhere writable (unzipping runs nothing), then double-click **`点我启动.bat`** in the root folder (or the ASCII alias `start.bat` — same content). On first launch it runs `npm install --omit=dev --no-audit --no-fund` (runtime dependencies only, network needed), starts the prebuilt Studio and opens `http://127.0.0.1:4399/` in your default browser (if that port is busy the server advances to the next free port and prints the URL). If Node/npm is missing, the window explains how to install Node ≥ 20 and pauses; install or server failures also pause with the error visible. `点我先看.txt` is a one-glance note and `START-HERE.txt` gives the detailed steps. The pack includes full source and prebuilt `dist/`, but **no `node_modules`, Node runtime, Chrome or ffmpeg**; for `npm run demo`, `npm run verify`, `npm run ui:smoke` or source builds run a full `npm install` first.
+**From the Windows pack (`midi-breakdown-kit-v0.2.0-studio-win64.zip`):** install Node.js ≥ 20, unzip anywhere writable (unzipping runs nothing), then double-click **`点我启动.bat`** in the root folder (or the ASCII alias `start.bat` — same content). On first launch it runs `npm install --omit=dev --no-audit --no-fund` (runtime dependencies only, network needed), starts the prebuilt Studio and opens `http://127.0.0.1:4399/` in your default browser (if that port is busy the server advances to the next free port and prints the URL). If Node/npm is missing, the window explains how to install Node ≥ 20 and pauses; install or server failures also pause with the error visible. `点我先看.txt` is a one-glance note and `START-HERE.txt` gives the detailed steps. The pack includes full source and prebuilt `dist/`, but **no `node_modules`, Node runtime, Chrome or ffmpeg**; for `npm run demo`, `npm run verify`, `npm run ui:smoke` or source builds run a full `npm install` first.
+
+## Delivery profiles: preview 1080 and final 4K (gated)
+
+`output.profile` has two values. The order is a hard gate, not advice: the prompt, Studio buttons and [skills](skills/midi-breakdown/SKILL.md) all encode the same rule — **preview first; 4K only after the still and preview are accepted and the user explicitly agrees.**
+
+| | `preview` (default) | `final` |
+| --- | --- | --- |
+| Intended use | Fast review loop, stills, low-bitrate review film | Delivery master, only after approval |
+| Resolution / fps | 1920×1080 @ 30 fps (layout) | **3840×2160 @ 30 fps** (2× layout, Remotion `scale: 2`) |
+| Video | H.264, CRF 28, `yuv420p` | H.264 High, `yuv420p`, **hard-CBR**, target **48 Mbps** (default) |
+| Measured | 1080p stills; `npm run demo` 674-frame preview (silent) | **43.2 Mbps** on a 30-frame 1 s sample; 4K still 3840×2160 |
+| Audio (optional) | AAC 320k when `output.audio` + `includeAudio` | same |
+
+Final is deliberately strict: `layout` must be 1920×1080 @ 30 fps, `crf` must be `null`; `resolution` / `fps` may be omitted or set to 3840×2160 / 30; `bitrate` sets the target and must be in **40M–60M** (default 48M). Hard-CBR x264 in this build measured about 90% of target, so the 48M default lands at 43.2 Mbps; validation rejects a target below 40M, and `inspect_frame` reports the measured bitrate. **Anything under 32 Mbps measured is a failed delivery, not a "4K" file.**
+
+```json
+"output": { "profile": "final", "resolution": null, "fps": null, "crf": null, "bitrate": null, "codec": "h264" }
+```
+
+```bash
+node dist/cli/index.js validate_spec --spec examples/demo/spec.json
+node dist/cli/index.js render_still --spec <final.spec.json> --song examples/demo/song.json --out out/final/still.png
+node dist/cli/index.js render_video --spec examples/demo/spec.json --song examples/demo/song.json --out out/review/preview.mp4     # preview (1080, CRF 28)
+node dist/cli/index.js render_video --spec <final.spec.json> --song examples/demo/song.json --out out/final/film.mp4              # final (4K, 48M hard-CBR)
+node dist/cli/index.js render_video --spec <final.spec.json> --song examples/demo/song.json --out out/final/qa.mp4 --frame-range '[300,329]'   # short QA range
+```
+
+**Measured acceptance evidence:**
+
+- final still: `3840×2160`, 2,084,696 bytes; `inspect_frame` reports the real 4K dimensions.
+- final video, 30 frames (1.0 s, frames 300–329): `3840×2160`, 30 fps, H.264 High / `yuv420p`, **43.2 Mbps**, 5,402,566 bytes; `inspect_frame` returns the same metrics.
+- preview (demo, full clip): `1920×1080`, 30 fps, H.264, 674 frames, 22.47 s, silent; default `npm run demo` does not render 4K.
+- Not run: a full-length 4K film; and 4K/1080p with an actual audio mux (the audio path is implemented, not covered by the silent demo).
 
 ## MCP server
 
@@ -183,12 +222,13 @@ Then add `"myBadge"` to `blocks.order` and a `blocks.myBadge: { enabled, props, 
   "theme": { "colors": { "accent": "#C7F464" }, "fonts": { "display": "…" }, "tracks": { "lead-synth": "#E3F27A" } },
   "layout": { "width": 1920, "height": 1080, "fps": 30, "columns": { "left": 520, "right": 1240 } },
   "blocks": {
-    "order": ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay"],
+    "order": ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay", "narration"],
     "cover": { "enabled": true, "props": { "title": "…", "background": { "image": "cover-bg.svg", "color": null }, "logo": { "src": "logo.svg" } }, "style": {} }
   },
   "rules": { "barsPerScreen": 3, "emptyTrackHideSec": 5, "playheadX": 380 },
   "motion": { "transitionSec": 0.25, "particles": { "enabled": true } },
-  "output": { "resolution": null, "fps": 30, "codec": "h264", "crf": 20, "audio": null, "stillAtSec": 9.8 }
+  "output": { "profile": "preview", "resolution": null, "fps": 30, "codec": "h264", "crf": null, "audio": null, "stillAtSec": 9.8 },
+  "narration": { "cues": [{ "startSec": 9.8, "endSec": 13.2, "text": "…" }] }
 }
 ```
 
@@ -227,13 +267,22 @@ midi-breakdown-kit/
 │  ├─ mcp/         official SDK stdio server
 │  ├─ cli/         machine-only transport
 │  ├─ ui/          local Spec Studio HTTP server (127.0.0.1 only)
+│  ├─ engine/blocks/  built-in blocks incl. NarrationBlock (token-driven narration overlay)
 │  ├─ test/        node:test suites
 │  └─ api.ts       public TypeScript surface
-├─ studio/         React + Vite + @remotion/player Spec Studio source (schema-driven form)
+├─ studio/         React + Vite + @remotion/player Spec Studio source (W3 look)
+│  ├─ src/tokens.css   all W3 colour/type/spacing tokens (edit here to re-theme)
+│  ├─ src/brand.ts     logo paths, product name, kicker, docs links, shortcuts
+│  ├─ src/NarrationPanel.tsx  narration timeline editor
+│  ├─ src/schema-form.tsx     schema-driven inspector fields
+│  ├─ src/App.tsx      layout shell (topbar / source / preview / inspector switch)
+│  ├─ src/swiss.css    W3 layout + component styles (consumes tokens only)
+│  └─ README.md        structure + how to change colours, logo, copy, fields
 ├─ schemas/        spec / tool-input / tool-output JSON Schemas (draft 2020-12)
 ├─ examples/demo/  CC BY 4.0 demo MIDI + meta + song + three specs + original SVG assets
 ├─ scripts/        generate-demo, demo, alternate, verify, mcp-smoke, ui-smoke, build-portable
-├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md · ui-spec-studio.png
+├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md · ui-spec-studio-swiss.png · ui-spec-studio-agent.png · ui-narration-editor.png · ui-narration-still.png
+├─ skills/         host-agent skills: midi-breakdown · spec-design · qa-checklist · narration-editor (+ README)
 ├─ 点我启动.bat    one-click launcher for the Windows portable pack (installs deps if needed, starts Studio on 4399)
 ├─ start.bat       ASCII alias (same content as 点我启动.bat)
 ├─ 点我先看.txt     one-glance note: what to double-click, requirements, URL
@@ -242,9 +291,10 @@ midi-breakdown-kit/
 └─ .github/workflows/ci.yml
 ```
 
-## Honest scope (v0.1)
+## Honest scope (v0.2)
 
-- **No template gallery or hosted service.** The kit's primary "user" is an AI or a build script; Spec Studio is an optional, local, single-user editor over the same spec and engine. The form covers theme, layout/rules and block props in this MVP; motion, output and custom tokens are edited in the JSON tab. MP4 is wired to the real render pipeline but is not clicked by the fast UI smoke.
+- **No template gallery or hosted service.** The kit's primary "user" is an AI or a build script; Spec Studio is an optional, local, single-user editor over the same spec and engine. The form covers theme, layout/rules and block props; motion, output and custom tokens are edited in the JSON tab. The fast UI smoke clicks **render cover** for real; the video buttons are covered by an intercepted request asserting the 4K confirmation gate and the `profile` sent, not by a film render inside the smoke.
+- **4K is verified on a short sample, not a full film.** final 3840×2160 was verified with a 4K still and a 30-frame (1.0 s) clip at 43.2 Mbps, H.264 High, `yuv420p`; a full 22.47 s 4K render was intentionally not run. The 1080p preview was run end-to-end (674 frames) by `npm run demo`. Studio's 4K button is gated by confirmation; that gate is covered by mocked-request assertions.
 - **Audio is optional.** The demo is silent. If `output.audio` (or `spec.audio` / `song.audio`) points to a local audio file and `includeAudio` is true, the video is muxed with AAC; audio mux was not exercised by the silent demo and needs an actual audio file to verify.
 - **Lyrics are not aligned automatically.** `parse_midi` does not run speech recognition or forced alignment. `lyrics` comes from `meta.json` timestamps (or is absent). Sections come only from MIDI markers or `meta.json`; nothing is fabricated.
 - **No new animation style.** Motion is intentionally small (cover → content cross-style handoff, scrolling MIDI roll with a fixed playhead, gentle page/highlight transitions, optional ambient particles). Blocks are DOM/CSS; no WebGL/3D.

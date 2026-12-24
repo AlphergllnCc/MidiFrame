@@ -4,6 +4,7 @@ import { DEFAULT_BLOCKS, defaultSpec } from "./defaults.js";
 import { clone, deepMerge, isPlainObject } from "./merge.js";
 import type { ResolvedBlock, ResolvedSpec, SpecInput } from "./types.js";
 import { formatIssues, validateSpecObject } from "./validate.js";
+import { FINAL_DEFAULT_BITRATE, PREVIEW_CRF, finalScaleFor } from "./profiles.js";
 
 const BUILTIN_IDS = Object.keys(DEFAULT_BLOCKS).filter((k) => k !== "order");
 
@@ -58,9 +59,12 @@ export function resolveSpec(input: SpecInput = {}): ResolvedSpec {
   }
   merged.blocks = blocks as any;
 
-  // Effective output fields derive from layout unless explicitly overridden.
+  // Profile + effective output fields. Validate the user's explicit values
+  // first, so conflicts (e.g. final + crf, preview + 4K resolution) are errors
+  // instead of being overwritten.
   const out: any = merged.output;
-  if (out.resolution === undefined || out.resolution === null) out.resolution = `${merged.layout.width}x${merged.layout.height}`;
+  const profile: "preview" | "final" = out.profile === "final" ? "final" : "preview";
+  out.profile = profile;
   if (out.fps === undefined || out.fps === null) out.fps = merged.layout.fps;
 
   const validation = validateSpecObject(merged);
@@ -68,6 +72,16 @@ export function resolveSpec(input: SpecInput = {}): ResolvedSpec {
     throw new KitError("SPEC_INVALID", `Resolved spec is invalid: ${formatIssues(validation.issues.filter((i) => i.severity === "error"))}`, {
       issues: validation.issues,
     });
+  }
+
+  if (profile === "final") {
+    const scale = finalScaleFor(Number(merged.layout.width), Number(merged.layout.height)) ?? 1;
+    out.resolution = `${Number(merged.layout.width) * scale}x${Number(merged.layout.height) * scale}`;
+    out.crf = null;
+    if (out.bitrate === undefined || out.bitrate === null) out.bitrate = FINAL_DEFAULT_BITRATE;
+  } else {
+    if (out.resolution === undefined || out.resolution === null) out.resolution = `${merged.layout.width}x${merged.layout.height}`;
+    if ((out.bitrate === undefined || out.bitrate === null) && (out.crf === undefined || out.crf === null)) out.crf = PREVIEW_CRF;
   }
   return merged;
 }

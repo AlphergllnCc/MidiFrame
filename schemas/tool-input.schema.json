@@ -97,6 +97,13 @@
         "specPath": { "type": "string" },
         "song": { "type": "object", "description": "Optional SongData override. If omitted, spec.song is required." },
         "out": { "type": "string", "description": "Output video path (MP4 strongly recommended). Relative to cwd." },
+        "frameRange": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Optional inclusive [startFrame, endFrame] range for short QA samples; omit for the full film. Frames are counted from 0 over the whole composition (cover + bars + end card)."
+        },
         "entry": { "type": "string", "description": "Advanced: custom Remotion entry module with registerBlock() calls." }
       },
       "required": ["out"],

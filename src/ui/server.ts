@@ -18,6 +18,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dispatchTool } from "../tools/index.js";
 import { resolveSpec } from "../spec/resolve.js";
+import { renderProfileUiModel } from "../spec/profiles.js";
 import { prepareRenderInput } from "../render/assets.js";
 import { loadSchema } from "../schemas.js";
 import type { ResolvedSpec, SongData } from "../spec/types.js";
@@ -62,25 +63,32 @@ function buildPrompt(): string {
     "你是接手 MidiFrame（midi-breakdown-kit）的 AI Agent。这是一个 AI-first、完全由 JSON Spec 驱动的音乐拆解视频工具包：你通过 MCP / CLI / TypeScript API 调用它，不修改组件代码。",
     "",
     "【任务与输入】",
-    "根据我提供的素材产出可复用的 spec，以及封面、静帧、短视频。开始前先盘点输入：.mid（必需）、meta.json（可选：title / artist / album / audio / lyrics）、音频（可选）、文案（可选）。",
+    "根据我提供的素材产出可复用的 spec，以及封面、静帧、预览和成片。开始前先盘点输入：.mid（必需）、meta.json（可选：title / artist / album / audio / lyrics）、音频（可选）、文案（可选）。",
     "缺省数据不要编造：没有 tempo 就用 120 BPM / 4/4 并读 warnings；没有段落、歌词或文案就留空或先问我，绝不虚构。",
     "",
     "【接入】",
     "- 主接口：MCP stdio（node dist/mcp/server.js），9 个工具：describe_capabilities、get_schema、validate_spec、resolve_spec、parse_midi、render_cover、render_still、render_video、inspect_frame。",
     "- 不接 MCP 也能跑：CLI 为 node dist/cli/index.js <tool> ...（stdout 只有一行 JSON）；也可用 TypeScript API（dist/api.js 的 dispatchTool）。",
-    "- 先读 README.zh-CN.md（或 README.md）与 docs/AI_USAGE.md；需要细节再查 docs/SPEC.md、docs/TOOLS.md。",
+    "- 先读 README.zh-CN.md（或 README.md）、docs/AI_USAGE.md 与 skills/midi-breakdown/SKILL.md；需要细节再查 docs/SPEC.md、docs/TOOLS.md。",
     "",
-    "【工作流】",
+    "【工作流（必须按顺序，硬门禁）】",
     "1. describe_capabilities → get_schema（name: spec；必要时查 input / output）→ parse_midi → validate_spec / resolve_spec。",
     "2. 只通过 JSON Spec 定制：theme、layout、blocks.order、blocks.<id>.{enabled, props, style}、project.copy、rules、motion、output、audio。未知 token 允许透传；null 禁用块、false 关闭、数组整体替换、对象深合并。不要改组件，也不要把缺省值写死进代码。",
-    "3. 渲染顺序：render_cover → render_still → render_video → inspect_frame。一次只跑一个渲染；产物写到 out/。",
-    "4. validate_spec 的报错先修到 valid=true；warnings 必须保留并转述，不得隐瞒。",
+    "3. render_cover（可选）→ render_still（默认 profile=preview，1920×1080）→ inspect_frame 看静帧；把封面/静帧交给用户或宿主确认。用户没确认静帧前，不要渲视频，更不要渲 4K。",
+    "4. render_video（profile=preview；1920×1080 低码率）→ inspect_frame 抽帧并检查尺寸/帧数/码率 → 交给用户验收预览。一次只跑一个渲染，产物写到 out/。",
+    "5. 只有用户明确验收通过并点头，才允许 render_video（profile=final，4K 高码率）。4K 前若用户没有明确同意，必须先问：「预览已验收，可以渲 4K 成片吗？」",
+    "6. validate_spec 的报错先修到 valid=true；warnings 必须保留并转述，不得隐瞒。",
+    "",
+    "【预览 / 成片档位与禁止事项】",
+    "- preview = 审片：1920×1080、30fps、CRF 28（或低码率）；用于静帧、预览和迭代。final = 成片：必须 3840×2160、30fps、H.264 High / yuv420p、AAC 320k（有音频时）；视频硬 CBR，目标码率默认 48 Mbps（实测约 43 Mbps），可设 40M–60M；**交付文件实测码率必须 ≥32 Mbps**（理想 40–60 Mbps）。",
+    "- 禁止：没确认静帧/预览就直接渲 4K；禁止静默降分辨率、降码率或降档；禁止用 1080 放大冒充 4K；校验报错就修 Spec（例如 final 要清掉 crf / 旧 resolution），不要绕过门禁。",
+    "- 未达标时如实报告：例如 final 实际码率低于 32 Mbps、4K 未验收、音频未混流等，不要声称已通过。",
     "",
     "【诚实边界】",
-    "音频混流、4:3 / 竖屏版式、自定义 block / 字体、MP4 + 音频 e2e 未做自动验收；不要声称未验证的能力。真实歌曲、封面、歌词、logo、水印不要引入 demo。",
+    "4K 成片全流程与带音频混流 e2e 未做自动验收（4K 仅做静帧/短片段实测）；4:3 / 竖屏版式、自定义 block / 字体未验证。不要声称未验证的能力。真实歌曲、封面、歌词、logo、水印不要引入 demo。",
     "",
     "【交付】",
-    "返回并解释：改动后的 spec；每个产物 artifacts 的绝对路径、字节与尺寸/时长；metrics（fps、frames、codec）；warnings；未达标项。失败时给出错误码与修复建议。",
+    "返回并解释：改动后的 spec；每个产物 artifacts 的绝对路径、字节与尺寸/时长；metrics（profile、width×height、fps、frames、codec、bitRate）；warnings；未达标项。失败时给出错误码与修复建议。",
   ].join("\n");
 }
 
@@ -134,7 +142,7 @@ function buildSelfChecks(): Array<{ id: string; label: string; command: string; 
       id: "capabilities",
       label: "工具清单",
       command: "node dist/cli/index.js describe_capabilities",
-      expect: "ok:true · tools 共 9 个 · blocks 共 7 个",
+      expect: "ok:true · tools 共 9 个 · blocks 共 8 个（含 narration）",
     },
     {
       id: "schema",
@@ -199,6 +207,7 @@ function buildBoot(): Record<string, any> {
     guideUrl: "/agent-guide",
     repoUrl: REPO_URL,
     specSchema: loadSchema("spec"),
+    renderProfile: renderProfileUiModel(presets[0].spec as any),
   };
 }
 
@@ -447,6 +456,12 @@ async function handleRender(body: any): Promise<any> {
   return await enqueue(async () => {
     const spec: any = JSON.parse(JSON.stringify(body.spec));
     const song = body.song ?? spec.song ?? null;
+    // "渲成片 4K" / "预览 1080" are delivery intents: reset the output encoding
+    // fields so a resolved preview spec can be re-targeted without tripping
+    // the profile cross-field validation (final rejects inherited crf/resolution).
+    if (kind === "video" && (body.profile === "preview" || body.profile === "final")) {
+      spec.output = { ...(spec.output ?? {}), profile: body.profile, crf: null, bitrate: null, resolution: null, fps: null, codec: "h264" };
+    }
     fs.mkdirSync(STUDIO_OUT, { recursive: true });
     const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
     const ext = kind === "video" ? "mp4" : "png";

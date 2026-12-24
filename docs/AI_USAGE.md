@@ -1,4 +1,4 @@
-# AI usage guide
+﻿# AI usage guide
 
 This kit is built for an **AI agent as the primary user**. The main surfaces are MCP tools and the equivalent CLI / TS API; there is no template gallery and no hosted UI to click through. A local **Spec Studio** workbench (`npm run studio`) exists as an optional human preview / spec editor over the same engine — its **“给 Agent 用 · AI 接入”** panel holds copy-ready hand-off material. An agent reads JSON, edits a spec, renders, and checks pixels. This guide is the playbook to put in an agent's system prompt or skill.
 
@@ -8,13 +8,15 @@ This kit is built for an **AI agent as the primary user**. The main surfaces are
 
 ## Agent loop (copy this)
 
-1. **Discover** — `describe_capabilities` → tool names, 7 blocks, configurable groups, version. `get_schema {name:"spec"}` → the form to fill. For a single tool, `get_schema {name:"input", tool:"render_still"}`.
+1. **Discover** — `describe_capabilities` → tool names, 8 blocks (including `narration`), configurable groups, version. `get_schema {name:"spec"}` → the form to fill. For a single tool, `get_schema {name:"input", tool:"render_still"}`.
 2. **Parse the music** — `parse_midi {midi, meta?, out?}`. Read `song`: `tracks` (ids, names, `isDrum`), `sections` (or none), `bars`, `notes`, `lyrics`, `durationSec`, `warnings`. Never fill in missing sections/lyrics in the spec: if the author didn't supply them (markers/meta), leave them absent or ask the human. Keep the returned `SongData` for the render calls.
 3. **Design in JSON** — start from `defaults` (visible in `resolve_spec` on any valid spec, or `src/spec/defaults.ts`). Edit `theme`, `layout`, `project.copy`, `blocks.<id>.props`, `rules`, `motion`, `output`. For custom look: override `theme.colors`, `theme.fonts`, `theme.tracks`, `theme.textures`; for different geometry: `layout.columns`, `layout.page`, `layout.cover`, `layout.width/height`, and `rules.barsPerScreen` / `rules.playheadX`.
 4. **Validate + resolve** — `validate_spec {specPath}`. Fix every `severity:"error"`. Read warnings (missing song, silent video, unknown block, block not in order). `resolve_spec` to see the effective merged spec and defaults (nulls, arrays, deep merge).
-5. **Render cheap → expensive** — `render_cover` (no song needed) → `render_still` at `output.stillAtSec` → `inspect_frame` the PNG (actual width/height/bytes) → optionally `inspect_frame` with `{atSec, out}` to grab a video frame → `render_video` last. Renders are serialized; never run `render_video` in parallel.
+5. **Render cheap → expensive, with a delivery gate** — `render_cover` (no song needed) → `render_still` at `output.stillAtSec` (preview 1920×1080) → `inspect_frame` the PNG (actual width/height/bytes/texts) → `render_video profile=preview` (1080, CRF 28, low bitrate) → inspect a frame → **only after the user/host accepts the still and preview** switch `output.profile="final"` and run `render_video` (3840×2160, hard-CBR 48M default). Never jump to 4K on your own; never silently downgrade. For a 4K QA sample use `frameRange:[300,329]` (30 frames), not the full film. Renders are serialized; never run `render_video` in parallel.
 6. **Self-critique and iterate** — ask: Is the title legible at thumbnail size? Is the lyric panel in its empty state at this time? Are all expected lanes visible at the chosen `atSec` (remember: `atSec` counts cover time too)? Is any note clipped, text overflowing, or a label colliding? Change only the spec and re-render. To prove "nothing is hard-coded", render the same song with an alternate theme/layout spec and pixel-diff the two stills (see `npm run demo:alternate`).
-7. **Report facts** — return artifact paths + bytes + dimensions + `warnings`. Do not claim audio was muxed unless `metrics.hasAudio === true`; do not claim a frame is at content time X without subtracting `motion.coverSeconds`.
+7. **Narration is user-authored** — when the user writes narration in Studio and exports a Spec JSON with `narration.cues` (global seconds), keep it as-is: validate/resolve, render a still inside a cue and check the text via `inspect_frame`, then preview → acceptance → final. Do not invent, rewrite or drop user copy. See [skills/narration-editor/SKILL.md](../skills/narration-editor/SKILL.md).
+8. **Load the skills** — if your host supports skills, install the whole `skills/` folder (`midi-breakdown`, `spec-design`, `qa-checklist`, `narration-editor`) or paste their `SKILL.md` into the system prompt. See [skills/README.md](../skills/README.md).
+9. **Report facts** — return artifact paths + bytes + dimensions + `warnings`. Do not claim audio was muxed unless `metrics.hasAudio === true`; do not claim a frame is at content time X without subtracting `motion.coverSeconds`.
 
 ## Prompt template (for a host agent)
 
@@ -27,8 +29,9 @@ Constraints:
 - Never invent lyrics, sections or song metadata. If absent, leave them out.
 - All copy comes from the brief; do not add slogans or translate names unless asked.
 - Keep the whole look in the spec. Do not modify source components.
-- Render cover first, show it, then one still, then the video.
-Deliver: spec.json, song.json, cover.png, still.png, video, and a JSON report
+- Render cover first, show it, then one 1080 still (with narration if supplied), then a 1080 preview video. Only after explicit approval render final 4K (hard-CBR 48M). Never render 4K first, never silently lower quality.
+- Narration comes from the user (Studio export / spec.narration.cues). Render it as given; never invent narration or lyrics.
+Deliver: spec.json, song.json, cover.png, still.png, preview video, (after approval) 4K final, and a JSON report
 {artifacts, metrics, warnings} plus a one-line design rationale.
 ```
 
@@ -82,7 +85,7 @@ node dist/cli/index.js get_schema --json '{"name":"spec"}'
 node dist/cli/index.js parse_midi --midi examples/demo/demo-music.mid --meta examples/demo/meta.json
 ```
 
-期望依次得到：`ok:true`、tools 共 9 个、blocks 共 7 个；`ok:true` 且返回 spec 的 JSON Schema；`ok:true`、5 tracks、271 notes、8 bars、2 sections。三步都通过，再让 Agent 进入正式工作流。
+期望依次得到：`ok:true`、tools 共 9 个、blocks 共 8 个；`ok:true` 且返回 spec 的 JSON Schema；`ok:true`、5 tracks、271 notes、8 bars、2 sections。三步都通过，再让 Agent 进入正式工作流。
 
 ## How to customize (recipes)
 
@@ -132,7 +135,7 @@ npm run verify            # pixel diff + schema + MCP + hygiene report
 
 The alternate spec changes: `theme.colors` (deep green → warm paper/terracotta/amber), `theme.fonts.display` (bold sans → serif), `theme.textures`, cover alignment (left → center) and logo position (bottom-right → bottom-left), accent bar side (right → left), `layout.columns` (left 520, right 1240 → left 430, right 1366), `rules.barsPerScreen` (3 → 2), `labelStrategy` (`sparse` → `top`), `playheadX` (380 → 300), footer disabled, translation/line-progress hidden, particles off, shorter cover/end durations. The components are untouched. `verify` reports the pixel/colour deltas.
 
-## Honest scope (what this v0.1 is not)
+## Honest scope (what this v0.2 is not)
 
 - No real song, audio, lyrics, album art or font is bundled. The demo is a self-generated CC BY 4.0 MIDI (8 bars) + original copy and vector art.
 - It is a **short-form clip** toolkit, not a full-length lyric-video engine: the roll pages through `rules.barsPerScreen`-sized windows and lanes hide when silent; there is no per-lyric karaoke animation, no verse/chorus auto-detection, no beat-sync audio quantization.

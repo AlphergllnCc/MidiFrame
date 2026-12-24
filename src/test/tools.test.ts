@@ -31,7 +31,7 @@ test("CLI: describe_capabilities prints exactly one JSON line on stdout and list
   );
   assert.deepEqual(
     j.blocks.map((b: any) => b.name),
-    ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay"],
+    ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay", "narration"],
   );
   assert.ok(j.configurable.theme && j.configurable.rules && j.configurable.blocks);
 });

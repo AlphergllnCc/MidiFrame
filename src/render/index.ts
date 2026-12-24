@@ -13,6 +13,7 @@ import { getTimeline } from "../engine/timeline.js";
 import { prepareRenderInput } from "./assets.js";
 import { imageDimensions, probeVideo } from "./probe.js";
 import { runProcess } from "./process.js";
+import { effectiveRenderProfile } from "../spec/profiles.js";
 
 const ENGINE_ENTRY = path.join(PROJECT_ROOT, "dist", "engine", "index.js");
 const COVER_COMP = "MidiBreakdownCover";
@@ -21,6 +22,57 @@ const VIDEO_COMP = "MidiBreakdown";
 const bundlePromises = new Map<string, Promise<string>>();
 const cleanupDirs = new Set<string>();
 let cleanupRegistered = false;
+
+type FfmpegArgsInfo = { type: "pre-stitcher" | "stitcher"; args: string[] };
+
+/**
+ * Final-delivery x264 guard. Remotion's ABR pass (videoBitrate + maxrate) can
+ * undershoot badly on flat 2D graphics, so a 4K "40 Mbps" ABR render may
+ * actually come out at ~14 Mbps. For final we replace the ABR bounds with
+ * hard-CBR (min = max = buffer = target) plus x264 filler, and a limited-range
+ * yuv420p tag, so the delivered stream really hits the target bitrate and the
+ * standard H.264 pixel format. Measured: 48M target -> ~43 Mbps, yuv420p.
+ *
+ * Preview (CRF) never uses this override and stays fast/small.
+ */
+function finalFfmpegOverride(eff: ReturnType<typeof effectiveRenderProfile>):
+  | ((info: FfmpegArgsInfo) => string[])
+  | undefined {
+  const minRate = eff.videoBitrate;
+  if (!eff.final || !minRate) return undefined;
+  return ({ type, args }) => {
+    if (process.env.KIT_DEBUG_FFMPEG) {
+      try {
+        const dbgDir = path.join(process.cwd(), "out", "final-check");
+        fs.mkdirSync(dbgDir, { recursive: true });
+        fs.writeFileSync(path.join(dbgDir, `ffmpeg-args-${type}.json`), JSON.stringify({ type, args }, null, 2));
+      } catch {
+        /* diagnostics only */
+      }
+    }
+    if (type !== "pre-stitcher" || args.length < 2) return args;
+    const output = args[args.length - 1];
+    // Drop Remotion's ABR bounds; hard-CBR needs min == max == buffer plus
+    // x264's filler option, otherwise easy 2D scenes undershoot the target.
+    const before: string[] = [];
+    const owned = new Set(["-minrate", "-maxrate", "-bufsize", "-x264-params"]);
+    for (let i = 0; i < args.length - 1; i++) {
+      if (owned.has(args[i])) {
+        i += 1;
+        continue;
+      }
+      before.push(args[i]);
+    }
+    const extras = [
+      "-minrate", minRate,
+      "-maxrate", minRate,
+      "-bufsize", minRate,
+      "-x264-params", process.env.KIT_FINAL_X264 || "filler=1",
+      "-color_range", "tv",
+    ];
+    return [...before, ...extras, output];
+  };
+}
 
 function registerCleanup(dir: string): void {
   cleanupDirs.add(dir);
@@ -187,6 +239,7 @@ export async function renderCover(input: RenderToolArgs): Promise<ToolResult> {
     const prepared = prepare({ spec: specIn, song: null, specPath: input.specPath ?? null, cwd });
     warnings.push(...prepared.warnings);
     const tl = getTimeline(prepared.spec, null);
+    const eff = effectiveRenderProfile(prepared.spec);
     const env = tmpEnv(cwd);
     let browser: KitBrowserInstance | null = null;
     try {
@@ -195,7 +248,7 @@ export async function renderCover(input: RenderToolArgs): Promise<ToolResult> {
       browser = await openKitBrowser();
       const inputProps = { spec: prepared.spec, song: null };
       const composition = await selectComposition({ serveUrl, id: COVER_COMP, inputProps, puppeteerInstance: browser });
-      logs.push("rendering cover frame 0");
+      logs.push(`rendering cover frame 0 · profile ${eff.name} → ${eff.width}x${eff.height} (scale ${eff.scale})`);
       await renderStill({
         composition,
         serveUrl,
@@ -203,6 +256,7 @@ export async function renderCover(input: RenderToolArgs): Promise<ToolResult> {
         frame: 0,
         inputProps,
         imageFormat: kind,
+        scale: eff.scale,
         puppeteerInstance: browser,
         overwrite: true,
         ...(kind === "jpeg" ? { jpegQuality: seedJpegQuality(prepared.spec) } : {}),
@@ -220,8 +274,12 @@ export async function renderCover(input: RenderToolArgs): Promise<ToolResult> {
       metrics: {
         composition: COVER_COMP,
         frame: 0,
+        profile: eff.name,
+        scale: eff.scale,
         width,
         height,
+        targetWidth: eff.width,
+        targetHeight: eff.height,
         fps: prepared.spec.layout.fps,
         imageFormat: kind,
         bytes: artifact.bytes,
@@ -261,6 +319,7 @@ export async function renderStillTool(input: RenderStillArgs): Promise<ToolResul
     const prepared = prepare({ spec: specIn, song: input.song, specPath: input.specPath ?? null, cwd });
     warnings.push(...prepared.warnings);
     const tl = getTimeline(prepared.spec, prepared.song);
+    const eff = effectiveRenderProfile(prepared.spec);
     let frame: number;
     let atSec: number;
     if (input.frame != null) {
@@ -289,7 +348,7 @@ export async function renderStillTool(input: RenderStillArgs): Promise<ToolResul
       browser = await openKitBrowser();
       const inputProps = { spec: prepared.spec, song: prepared.song };
       const composition = await selectComposition({ serveUrl, id: VIDEO_COMP, inputProps, puppeteerInstance: browser });
-      logs.push(`rendering still frame ${frame} (${atSec.toFixed(3)}s)`);
+      logs.push(`rendering still frame ${frame} (${atSec.toFixed(3)}s) · profile ${eff.name} → ${eff.width}x${eff.height} (scale ${eff.scale})`);
       await renderStill({
         composition,
         serveUrl,
@@ -297,6 +356,7 @@ export async function renderStillTool(input: RenderStillArgs): Promise<ToolResul
         frame,
         inputProps,
         imageFormat: kind,
+        scale: eff.scale,
         puppeteerInstance: browser,
         overwrite: true,
         ...(kind === "jpeg" ? { jpegQuality: seedJpegQuality(prepared.spec) } : {}),
@@ -315,8 +375,12 @@ export async function renderStillTool(input: RenderStillArgs): Promise<ToolResul
         composition: VIDEO_COMP,
         frame,
         atSec,
+        profile: eff.name,
+        scale: eff.scale,
         width,
         height,
+        targetWidth: eff.width,
+        targetHeight: eff.height,
         fps: tl.fps,
         totalFrames: tl.totalFrames,
         durationSec: tl.totalSeconds,
@@ -398,6 +462,8 @@ const CODEC_MAP: Record<string, string> = { h264: "h264", h265: "h265", vp8: "vp
 
 export interface RenderVideoArgs extends RenderToolArgs {
   timeoutMs?: number;
+  /** Optional inclusive frame range for short QA samples, e.g. [300, 329]. Omit for the full film. */
+  frameRange?: [number, number] | null;
 }
 
 export async function renderVideo(input: RenderVideoArgs): Promise<ToolResult> {
@@ -424,12 +490,25 @@ export async function renderVideo(input: RenderVideoArgs): Promise<ToolResult> {
     if (audio && ![".mp4", ".m4v", ".mov"].includes(ext)) {
       throw new KitError("AUDIO_CONTAINER_UNSUPPORTED", `Audio mux is only supported for .mp4/.m4v/.mov (AAC); got "${ext}". Use an .mp4 output or disable output.audio.`);
     }
-    const outSpec = spec.output;
-    const codec = CODEC_MAP[String(outSpec.codec ?? "h264")] ?? "h264";
+    const eff = effectiveRenderProfile(spec);
+    const codec = CODEC_MAP[String(eff.codec)] ?? "h264";
     const fps = tl.fps;
-    const durationSec = tl.totalFrames / fps;
-    const crf = outSpec.bitrate ? null : Number.isFinite(Number(outSpec.crf)) ? Number(outSpec.crf) : 23;
-    const videoBitrate = outSpec.bitrate ? String(outSpec.bitrate) : null;
+    let frameRange: [number, number] | null = null;
+    if (input.frameRange !== undefined && input.frameRange !== null) {
+      if (!Array.isArray(input.frameRange) || input.frameRange.length !== 2) {
+        throw new KitError("VALIDATION_ERROR", "frameRange must be [startFrame, endFrame] (inclusive), e.g. [300, 329].");
+      }
+      const start = Math.trunc(Number(input.frameRange[0]));
+      const end = Math.trunc(Number(input.frameRange[1]));
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start || end >= tl.totalFrames) {
+        throw new KitError("VALIDATION_ERROR", `frameRange [${input.frameRange[0]}, ${input.frameRange[1]}] is outside the timeline (0..${tl.totalFrames - 1}) or reversed.`);
+      }
+      frameRange = [start, end];
+    }
+    const renderFrames = frameRange ? frameRange[1] - frameRange[0] + 1 : tl.totalFrames;
+    const durationSec = renderFrames / fps;
+    const crf = eff.crf;
+    const videoBitrate = eff.videoBitrate;
     const timeoutMs = Math.max(30_000, Number(input.timeoutMs) || 10 * 60 * 1000);
     env = tmpEnv(cwd);
     let renderPath = outAbs;
@@ -442,7 +521,9 @@ export async function renderVideo(input: RenderVideoArgs): Promise<ToolResult> {
     browser = await openKitBrowser();
     const inputProps = { spec, song: prepared.song };
     const composition = await selectComposition({ serveUrl, id: VIDEO_COMP, inputProps, puppeteerInstance: browser });
-    logs.push(`rendering ${tl.totalFrames} frames (${durationSec.toFixed(3)}s @ ${fps}fps, ${spec.layout.width}x${spec.layout.height}, ${codec})`);
+    logs.push(
+      `rendering ${renderFrames} frames${frameRange ? ` [${frameRange[0]}..${frameRange[1]}]` : ""} (${durationSec.toFixed(3)}s @ ${fps}fps, profile ${eff.name} → ${eff.width}x${eff.height}, scale ${eff.scale}, ${codec}, ${videoBitrate ? `video ${videoBitrate}${eff.encodingMaxRate ? ` max ${eff.encodingMaxRate}` : ""}` : `crf ${crf}`})`,
+    );
     const milestones = new Set<number>();
     await renderMedia({
       composition,
@@ -452,12 +533,18 @@ export async function renderVideo(input: RenderVideoArgs): Promise<ToolResult> {
       inputProps,
       crf,
       videoBitrate,
+      encodingMaxRate: eff.encodingMaxRate as any,
+      encodingBufferSize: eff.encodingBufferSize as any,
+      x264Preset: eff.x264Preset as any,
       imageFormat: "jpeg",
       jpegQuality: seedJpegQuality(spec),
       pixelFormat: "yuv420p",
+      ffmpegOverride: finalFfmpegOverride(eff),
       muted: true,
       enforceAudioTrack: false,
       overwrite: true,
+      scale: eff.scale,
+      ...(frameRange ? { frameRange } : {}),
       puppeteerInstance: browser,
       onProgress: (p: { progress?: number }) => {
         const pct = Math.floor((Number(p?.progress) || 0) * 100);
@@ -476,7 +563,7 @@ export async function renderVideo(input: RenderVideoArgs): Promise<ToolResult> {
     if (audio && silentTmp) {
       const offsetSec = Number.isFinite(Number(audio.cfg.offsetSec)) ? Number(audio.cfg.offsetSec) : 0;
       const gainDb = Number.isFinite(Number(audio.cfg.gainDb)) ? Number(audio.cfg.gainDb) : 0;
-      const bitrate = typeof audio.cfg.bitrate === "string" && audio.cfg.bitrate ? audio.cfg.bitrate : "192k";
+      const bitrate = typeof audio.cfg.bitrate === "string" && audio.cfg.bitrate ? audio.cfg.bitrate : eff.audioBitrate;
       logs.push(`muxing audio (${path.basename(audio.abs)}, offset ${offsetSec}s, gain ${gainDb}dB, bitrate ${bitrate}, loop=${Boolean(audio.cfg.loop)})`);
       const mux = await muxAudio({
         videoPath: silentTmp,
@@ -509,7 +596,7 @@ export async function renderVideo(input: RenderVideoArgs): Promise<ToolResult> {
       const pr = probed.probe;
       artifact = artifactOf(outAbs, "mp4", { width: pr.width, height: pr.height });
     } else {
-      artifact = artifactOf(outAbs, "mp4", { width: spec.layout.width, height: spec.layout.height });
+      artifact = artifactOf(outAbs, "mp4", { width: eff.width, height: eff.height });
     }
     if (artifact.bytes === 0) throw new KitError("RENDER_FAILED", "Rendered video file is empty.");
     const pr = probed.probe;
@@ -517,13 +604,25 @@ export async function renderVideo(input: RenderVideoArgs): Promise<ToolResult> {
       artifacts: [artifact],
       metrics: {
         composition: VIDEO_COMP,
-        width: pr?.width ?? spec.layout.width,
-        height: pr?.height ?? spec.layout.height,
+        profile: eff.name,
+        scale: eff.scale,
+        targetWidth: eff.width,
+        targetHeight: eff.height,
+        targetVideoBitrate: eff.videoBitrate,
+        targetVideoBitrateMbps: eff.targetVideoBps != null ? Math.round((eff.targetVideoBps / 1_000_000) * 10) / 10 : null,
+        crf: eff.crf,
+        x264Preset: eff.x264Preset,
+        frameRange,
+        timelineFrames: tl.totalFrames,
+        width: pr?.width ?? eff.width,
+        height: pr?.height ?? eff.height,
         fps: pr?.fps ?? fps,
-        frames: pr?.nbFrames ?? tl.totalFrames,
-        nbFrames: pr?.nbFrames ?? tl.totalFrames,
+        frames: pr?.nbFrames ?? renderFrames,
+        nbFrames: pr?.nbFrames ?? renderFrames,
         durationSec: pr?.durationSec ?? durationSec,
         codec: pr?.codec ?? codec,
+        codecProfile: pr?.codecProfile ?? null,
+        pixelFormat: pr?.pixelFormat ?? null,
         bitRate: pr?.bitRate ?? null,
         hasAudio: audio ? (pr ? pr.hasAudio : true) : false,
         audioCodec: audio ? (pr?.audioCodec ?? "aac") : null,

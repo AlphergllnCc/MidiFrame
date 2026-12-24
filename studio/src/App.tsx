@@ -4,9 +4,12 @@ import { Player } from "@remotion/player";
 import type { PlayerRef } from "@remotion/player";
 import { Breakdown, CoverComposition } from "../../src/engine/Root.js";
 import { getTimeline } from "../../src/engine/timeline.js";
+import { renderProfileUiModel } from "../../src/spec/profiles.js";
 import type { ResolvedSpec, SongData } from "../../src/spec/types.js";
 import { SchemaField, clone, resolveNode, setAt } from "./schema-form.js";
 import type { Path } from "./schema-form.js";
+import NarrationPanel from "./NarrationPanel.js";
+import { STUDIO_BRAND } from "./brand.js";
 
 interface Preset {
   id: string;
@@ -42,7 +45,7 @@ const boot: StudioBoot = (window as any).__STUDIO_BOOT__;
 
 type PreviewMode = "video" | "cover";
 type RenderKind = "cover" | "still" | "video";
-type TabId = "theme" | "layout" | "blocks";
+type TabId = "theme" | "layout" | "blocks" | "narration";
 
 interface AudioFileInfo {
   name: string;
@@ -52,6 +55,7 @@ interface AudioFileInfo {
 interface RenderState {
   running: boolean;
   kind?: RenderKind;
+  profile?: "preview" | "final";
   startedAt?: number;
   elapsedMs?: number;
   result?: any;
@@ -72,6 +76,10 @@ interface ParseState {
 }
 
 const KIND_LABEL: Record<RenderKind, string> = { cover: "封面 PNG", still: "静帧 PNG", video: "MP4 视频" };
+function renderKindLabel(kind?: RenderKind, profile?: "preview" | "final"): string {
+  if (kind === "video" && profile) return profile === "final" ? "成片 4K MP4" : "预览 1080 MP4";
+  return kind ? KIND_LABEL[kind] : "";
+}
 const AUDIO_EXT = /\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i;
 const TRACK_META: Array<[RegExp, string]> = [
   [/drum|kit|perc/i, "鼓组"],
@@ -174,6 +182,7 @@ export default function App() {
   }, [song, hiddenTracks]);
 
   const tl = useMemo(() => getTimeline(spec, visibleSong), [spec, visibleSong]);
+  const profileModel = useMemo(() => renderProfileUiModel(spec), [spec]);
   const durationFrames = mode === "cover" ? 1 : Math.max(1, tl.totalFrames);
   const fps = tl.fps || spec.layout.fps || 30;
   const totalSec = durationFrames / fps;
@@ -479,6 +488,24 @@ export default function App() {
     }
     setPlaying(false);
   };
+  /** Narration timeline and cue rows use GLOBAL seconds; map them to frames (and leave cover mode if needed). */
+  const seekGlobalSec = (sec: number) => {
+    const target = Math.min(Math.max(0, Math.round(sec * fps)), Math.max(0, tl.totalFrames - 1));
+    if (mode === "cover") {
+      setMode("video");
+      setPlaying(false);
+      setFrame(target);
+      setTimeout(() => {
+        try {
+          playerRef.current?.seekTo(target);
+        } catch {
+          /* player remounting; frame state is already the target */
+        }
+      }, 80);
+      return;
+    }
+    seekTo(target);
+  };
 
   const currentBarInfo = useMemo(() => {
     if (mode === "cover") return "封面 Cover";
@@ -543,15 +570,16 @@ export default function App() {
 
   // ---- render (serialized on the server) ------------------------------------
   const runRender = useCallback(
-    async (kind: RenderKind) => {
+    async (kind: RenderKind, profile?: "preview" | "final") => {
       if (renderState.running) return;
       playerRef.current?.pause();
       setPlaying(false);
       const startedAt = Date.now();
-      setRenderState({ running: true, kind, startedAt });
+      setRenderState({ running: true, kind, profile, startedAt });
       setNow(startedAt);
       try {
         const body: any = { kind, spec, song: visibleSongRef.current };
+        if (kind === "video" && profile) body.profile = profile;
         if (audioInfo) body.audio = { name: audioInfo.name, path: audioInfo.path };
         if (kind === "still") body.atSec = frame / fps;
         const res = await fetch("/api/render", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -562,14 +590,14 @@ export default function App() {
           data = { ok: false, code: "BAD_RESPONSE", message: `服务未返回 JSON（HTTP ${res.status}）`, logs: [] };
         }
         if (!res.ok || !data.ok) {
-          setRenderState({ running: false, kind, startedAt, elapsedMs: Date.now() - startedAt, result: data, error: data.message || data.code || `HTTP ${res.status}` });
+          setRenderState({ running: false, kind, profile, startedAt, elapsedMs: Date.now() - startedAt, result: data, error: data.message || data.code || `HTTP ${res.status}` });
           setToast(`渲染失败：${data.code || res.status}`);
         } else {
-          setRenderState({ running: false, kind, startedAt, elapsedMs: Date.now() - startedAt, result: data, error: undefined });
-          setToast(`${KIND_LABEL[kind]} 渲染完成`);
+          setRenderState({ running: false, kind, profile, startedAt, elapsedMs: Date.now() - startedAt, result: data, error: undefined });
+          setToast(`${renderKindLabel(kind, profile)} 渲染完成`);
         }
       } catch (e) {
-        setRenderState({ running: false, kind, startedAt, elapsedMs: Date.now() - startedAt, error: (e as Error).message });
+          setRenderState({ running: false, kind, profile, startedAt, elapsedMs: Date.now() - startedAt, error: (e as Error).message });
         setToast("渲染请求失败");
       }
     },
@@ -616,22 +644,16 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <div className="brand-glyph" aria-hidden>
-            <span />
-            <span />
-            <span />
-            <span />
-          </div>
+          <img className="brand-logo" src={STUDIO_BRAND.logoWhite} alt={`${STUDIO_BRAND.owner} logo`} />
           <div className="brand-text">
-            <div className="brand-title">
-              MIDI BREAKDOWN <em>/ SPEC STUDIO</em>
-            </div>
-            <div className="brand-sub">AI-first · spec 驱动的本地实时工作台</div>
+            <div className="brand-kicker">{STUDIO_BRAND.kicker}</div>
+            <div className="brand-title">{STUDIO_BRAND.product}</div>
+            <div className="brand-sub">{STUDIO_BRAND.tagline}</div>
           </div>
         </div>
         <div className="top-actions">
           <button type="button" className="btn agent-entry" id="helpOpen" data-testid="agent-entry" onClick={() => setHelpOpen(true)}>
-            <span className="agent-entry-star">✦</span> 给 Agent 用<span className="agent-entry-extra"> · AI 接入</span>
+            给 Agent 用<span className="agent-entry-extra"> · AI 接入</span>
           </button>
           <span className={`val-chip ${validation ? (validation.valid ? "ok" : "bad") : ""}`} id="validationChip" title="validate_spec 实时校验">
             <i /> {validation ? (validation.valid ? "Spec 有效" : `${validation.errorCount ?? validation.issues.length} 项错误`) : "校验中…"}
@@ -646,8 +668,23 @@ export default function App() {
           <button type="button" className="btn soft" id="renderCover" disabled={renderState.running} onClick={() => runRender("cover")}>
             渲染封面
           </button>
-          <button type="button" className="btn primary" id="renderVideo" disabled={renderState.running} onClick={() => runRender("video")}>
-            {renderState.running && renderState.kind === "video" ? "渲染中…" : "渲染 MP4"}
+          <button type="button" className="btn primary" id="renderPreview" disabled={renderState.running} onClick={() => runRender("video", "preview")} title="快速审片：1920×1080 · 30fps · CRF 28">
+            {renderState.running && renderState.kind === "video" && renderState.profile === "preview" ? "渲染中…" : "预览 1080"}
+          </button>
+          <button
+            type="button"
+            className="btn final-btn"
+            id="renderVideo"
+            disabled={renderState.running}
+            onClick={() => {
+              const ok = window.confirm(
+                "确认渲染 4K 成片？\n\n请先确认：静帧 / 1080 预览已验收通过，而且用户已明确点头。\n\n成片：3840×2160 · 30fps · H.264 High / yuv420p · 硬 CBR 目标 48 Mbps（实测约 43 Mbps，实测下限 32 Mbps）· AAC 320k。\n首次 4K 渲染更慢。",
+              );
+              if (ok) runRender("video", "final");
+            }}
+            title="仅预览验收通过、用户点头后再点：3840×2160 · 30fps · 硬 CBR 目标码率 48 Mbps（实测约 43 Mbps）· AAC 320k"
+          >
+            {renderState.running && renderState.kind === "video" && renderState.profile === "final" ? "渲染中…" : "渲成片 4K"}
           </button>
         </div>
       </header>
@@ -664,7 +701,7 @@ export default function App() {
           </div>
           <div className="panel-scroll">
             <div className="dropzone" id="dropzone" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
-              <div className="drop-icon">⇪</div>
+              <div className="drop-icon">01</div>
               <div className="drop-title">拖入 .mid / 音频 / meta.json</div>
               <div className="drop-sub">.mid 必需 · 其余可选。服务端调用 <code>parse_midi</code>。</div>
               <div className="drop-actions">
@@ -682,7 +719,7 @@ export default function App() {
               <input id="audioInput" data-testid="audio-input" className="visually-hidden" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" onChange={onFileInput("audio")} />
               <input id="metaInput" data-testid="meta-input" className="visually-hidden" type="file" accept=".json,application/json" onChange={onFileInput("meta")} />
               <button type="button" className="demo-link" id="demoLoad" onClick={loadDemo}>
-                ✦ 没带文件？载入 Demo 素材（CC BY 4.0 自生成）
+                没带文件？载入 Demo 素材（CC BY 4.0 自生成）→
               </button>
             </div>
 
@@ -790,6 +827,11 @@ export default function App() {
               <div className="eyebrow">02 / LIVE CANVAS</div>
               <h2>
                 实时预览台 <span className="head-meta">{spec.layout.width}×{spec.layout.height} · {fps} fps</span>
+                <span className="profile-target" id="profileTarget" data-testid="profile-target" title="Player 始终是 1080p 审片预览；点右上「渲成片 4K」才走 4K 高码率成片">
+                  <b>审片</b> {profileModel.preview.label} · {profileModel.preview.width}×{profileModel.preview.height} · {profileModel.preview.crf ? `CRF ${profileModel.preview.crf}` : profileModel.preview.summary}
+                  <i />
+                  <b className={profileModel.final.supported ? "ok" : "bad"}>成片</b> {profileModel.final.label} · {profileModel.final.supported ? `${profileModel.final.width}×${profileModel.final.height} · ${profileModel.final.bitrate}` : "当前画布不支持"}
+                </span>
               </h2>
             </div>
             <div className="mode-switch" role="group" aria-label="预览模式">
@@ -882,7 +924,7 @@ export default function App() {
                 {renderState.running ? (
                   <>
                     <div className="render-title">
-                      <span className="spinner" /> 正在渲染 {renderState.kind ? KIND_LABEL[renderState.kind] : ""}… <b>{renderElapsed.toFixed(1)}s</b>
+                      <span className="spinner" /> 正在渲染 {renderKindLabel(renderState.kind, renderState.profile)}… <b>{renderElapsed.toFixed(1)}s</b>
                     </div>
                     <div className="progress indeterminate" aria-label="渲染中">
                       <i />
@@ -899,7 +941,7 @@ export default function App() {
                 ) : (
                   <>
                     <div className="render-title ok">
-                      渲染完成 · {renderState.kind ? KIND_LABEL[renderState.kind] : ""} · {(Number(renderState.elapsedMs) / 1000).toFixed(1)}s
+                      渲染完成 · {renderKindLabel(renderState.kind, renderState.profile)} · {(Number(renderState.elapsedMs) / 1000).toFixed(1)}s
                     </div>
                     <div className="product-row">
                       {artifacts.map((a) => (
@@ -910,7 +952,11 @@ export default function App() {
                       {artifacts[0]?.path ? <code className="product-path" title={artifacts[0].path}>{artifacts[0].path}</code> : null}
                     </div>
                     {artifacts.some((a) => a.kind === "mp4") && artifacts.find((a) => a.kind === "mp4")?.hasAudio !== undefined ? (
-                      <div className="render-sub">视频 {renderState.result?.metrics?.frames ?? "—"} 帧 · {Number(renderState.result?.metrics?.durationSec ?? 0).toFixed(2)}s · 音频：{renderState.result?.metrics?.audioMuxed ? "已混流" : "无（静音）"}</div>
+                      <div className="render-sub">
+                        视频 {renderState.result?.metrics?.width ?? "—"}×{renderState.result?.metrics?.height ?? "—"} · {renderState.result?.metrics?.frames ?? "—"} 帧 · {Number(renderState.result?.metrics?.durationSec ?? 0).toFixed(2)}s
+                        {renderState.result?.metrics?.bitRate ? ` · ${(Number(renderState.result.metrics.bitRate) / 1_000_000).toFixed(1)} Mbps` : ""}
+                        {renderState.result?.metrics?.profile ? ` · ${renderState.result.metrics.profile}${renderState.result.metrics.scale ? ` ×${renderState.result.metrics.scale}` : ""}` : ""} · 音频：{renderState.result?.metrics?.audioMuxed ? "已混流" : "无（静音）"}
+                      </div>
                     ) : null}
                   </>
                 )}
@@ -957,6 +1003,10 @@ export default function App() {
                 </button>
                 <button type="button" role="tab" data-tab="blocks" className={tab === "blocks" ? "active" : ""} onClick={() => setTab("blocks")}>
                   区块
+                </button>
+                <button type="button" role="tab" data-tab="narration" className={tab === "narration" ? "active" : ""} onClick={() => setTab("narration")}>
+                  解说词
+                  {Array.isArray(spec.narration?.cues) && spec.narration.cues.length > 0 ? <span className="tab-count">{spec.narration.cues.length}</span> : null}
                 </button>
                 <span className="tab-note">由 spec.schema.json 动态生成</span>
               </div>
@@ -1035,6 +1085,19 @@ export default function App() {
                     setToast={setToast}
                   />
                 ) : null}
+
+                {tab === "narration" ? (
+                  <NarrationPanel
+                    spec={spec}
+                    song={visibleSong}
+                    frame={frame}
+                    mode={mode}
+                    onCuesChange={(cues) => patchSpec(["narration", "cues"], cues)}
+                    onSeekSec={seekGlobalSec}
+                    onApplySpec={(next) => setSpec(next)}
+                    onToast={setToast}
+                  />
+                ) : null}
               </div>
 
               <div className="inspector-foot">
@@ -1097,6 +1160,25 @@ export default function App() {
             <p className="modal-lead">
               Studio 只是给人看的预览 / 调参台；真正干活的是<b>宿主 Agent</b>。把下面任一方式交给它，让它自己读 Spec、跑渲染 —— <b>MCP 最推荐</b>；不接 MCP 也能用 CLI / API。
             </p>
+            <div className="agent-workflow" id="agentWorkflow" data-testid="agent-workflow">
+              <div className="agent-workflow-head">
+                <b>Agent 工作流 · 硬门禁</b>
+                <span>先审片，后成片</span>
+              </div>
+              <div className="agent-flow-steps">
+                <span>① describe_capabilities</span>
+                <span>② get_schema(spec)</span>
+                <span>③ parse_midi</span>
+                <span>④ validate_spec / resolve_spec</span>
+                <span>⑤ render_cover（可选）→ render_still 1080 → inspect_frame</span>
+                <span className="gate">⑥ 用户确认静帧 / 预览验收通过</span>
+                <span>⑦ render_video preview 1080 → inspect_frame 抽帧验收</span>
+                <span className="gate final">⑧ 验收通过且用户点头 → render_video profile=final 4K 高码率</span>
+              </div>
+              <div className="agent-flow-rule">
+                <b>禁止</b>：没确认静帧 / 预览就直接渲 4K；禁止静默降分辨率 / 降档；禁止 1080 放大冒充 4K。preview=1920×1080 低码率；final=3840×2160，视频 ≥32 Mbps（目标 40–60 Mbps）。4K 前用户没点头必须先问。
+              </div>
+            </div>
             <div className="agent-grid">
               <section className="agent-card" id="agentMcpCard">
                 <div className="agent-card-head">

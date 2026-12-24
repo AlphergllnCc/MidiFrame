@@ -1,0 +1,49 @@
+/* ==========================================================================
+   Spec Studio design tokens — edit THIS file to re-theme the whole chrome.
+   W3 Swiss: cobalt field, warm paper, near-black blocks, one sole amber.
+   The composition rendered inside the Player is unchanged by this file:
+   video visuals come from a Spec's theme/ layout, not from Studio chrome.
+   ========================================================================== */
+:root {
+  /* palette — the four decisions */
+  --field: #2856a0;
+  --paper: #f7f3e8;
+  --deep: #0c0b0a;
+  --amber: #e39a5c;
+  --sand: #d9d4c6;
+  --mist: #c2d2e8;
+
+  /* semantic aliases (legacy rule names resolve to the W3 palette) */
+  --bg: var(--field);
+  --bg-glow: var(--field);
+  --panel: transparent;
+  --panel-2: rgba(12, 11, 10, 0.26);
+  --panel-3: rgba(12, 11, 10, 0.4);
+  --line: rgba(247, 243, 232, 0.28);
+  --line-soft: rgba(247, 243, 232, 0.16);
+  --text: var(--paper);
+  --muted: rgba(247, 243, 232, 0.74);
+  --dim: rgba(247, 243, 232, 0.52);
+  --accent: var(--paper);
+  --accent-strong: var(--paper);
+  --accent-ink: var(--deep);
+  --ok: var(--paper);
+  --warn: #ffd9bd;
+  --err: #ffb4a4;
+
+  /* type — Helvetica/Inter/system sans for words, mono for numbers/params */
+  --sans: "Helvetica Neue", Inter, system-ui, Arial, "PingFang SC", "Noto Sans SC",
+    "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, "SF Mono", Consolas, "Cascadia Mono", monospace;
+  --label: "Helvetica Neue", Inter, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+
+  /* chrome type scale — exactly four sizes: 56 / 22 / 14 / 12 */
+  --t-micro: 12px;
+  --t-body: 14px;
+  --t-title: 22px;
+  --t-display: 56px;
+
+  /* rhythm — 48px page margin at the 1920 reference, 32px inner field */
+  --field-pad: 32px;
+  --chrome-rule: rgba(247, 243, 232, 0.24);
+}

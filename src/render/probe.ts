@@ -46,6 +46,8 @@ export interface VideoProbe {
   nbFrames: number;
   durationSec: number;
   codec: string;
+  codecProfile: string | null;
+  pixelFormat: string | null;
   audioCodec: string | null;
   hasAudio: boolean;
   bitRate: number | null;
@@ -93,6 +95,8 @@ export async function probeVideo(file: string): Promise<{ probe: VideoProbe | nu
         nbFrames: Math.round(nbFrames),
         durationSec: Math.round(durationSec * 10000) / 10000,
         codec: String(video?.codec_name ?? "unknown"),
+        codecProfile: video?.profile ? String(video.profile) : null,
+        pixelFormat: video?.pix_fmt ? String(video.pix_fmt) : null,
         audioCodec: audio ? String(audio.codec_name ?? "unknown") : null,
         hasAudio: Boolean(audio),
         bitRate: num(format.bit_rate) ?? num(video?.bit_rate),

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <clipPath id="cone"><polygon points="300,70 70,540 530,540"/></clipPath>
+    <g id="aBody">
+      <g clip-path="url(#cone)" fill="none" stroke="#F2EDDF">
+        <ellipse cx="300" cy="190" rx="66" ry="10" stroke-width="1.7" opacity=".55"/>
+        <ellipse cx="300" cy="270" rx="109" ry="17" stroke-width="1.7" opacity=".58"/>
+        <ellipse cx="300" cy="355" rx="155" ry="24" stroke-width="1.7" opacity=".60"/>
+        <ellipse cx="300" cy="445" rx="204" ry="32" stroke-width="1.7" opacity=".58"/>
+        <ellipse cx="300" cy="525" rx="244" ry="38" stroke-width="1.6" opacity=".48"/>
+        <path d="M300 70 L70 540 M300 70 L150 540 M300 70 L230 540 M300 70 L370 540 M300 70 L450 540 M300 70 L530 540" stroke-width="1.2" opacity=".34"/>
+      </g>
+      <path d="M300 70 L70 540 M300 70 L530 540" fill="none" stroke="#F2EDDF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M190 375 L410 375" fill="none" stroke="#F2EDDF" stroke-width="16" stroke-linecap="round"/>
+    </g>
+  </defs>
+  
+
+  <!-- left A rotated 90deg: apex at shared sun, body extends left -->
+  <g transform="translate(800 450) rotate(90) scale(1.12) translate(-300 -70)">
+    <use href="#aBody"/>
+  </g>
+  <!-- right A, mirrored around x=800 -->
+  <g transform="translate(1600 0) scale(-1 1) translate(800 450) rotate(90) scale(1.12) translate(-300 -70)">
+    <use href="#aBody"/>
+  </g>
+
+  <!-- one shared corona -->
+  <g transform="translate(690 340) scale(0.3666667)">
+<defs>
+ <radialGradient id="warm" cx=".5" cy=".5" r=".5">
+  <stop offset=".300" stop-color="#FFF4D6" stop-opacity="0"/>
+  <stop offset=".310" stop-color="#FFF4D6" stop-opacity=".95"/>
+  <stop offset=".330" stop-color="#FFD08A" stop-opacity=".95"/>
+  <stop offset=".365" stop-color="#FF9A4A" stop-opacity=".7"/>
+  <stop offset=".48" stop-color="#FF6A2E" stop-opacity=".22"/>
+  <stop offset=".72" stop-color="#FF6A2E" stop-opacity=".06"/>
+  <stop offset="1" stop-color="#FF6A2E" stop-opacity="0"/>
+ </radialGradient>
+ <radialGradient id="moon" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="#1C1A18"/><stop offset=".55" stop-color="#090808"/><stop offset="1" stop-color="#000"/></radialGradient>
+</defs>
+<circle cx="300" cy="300" r="300" fill="url(#warm)"/>
+<g fill="none" stroke="#FFB35E"><path d="M275.7 390.8 L253.7 472.8" stroke-width="0.60" opacity="0.20"/><path d="M268.2 388.4 L221.8 517.2" stroke-width="1.23" opacity="0.30"/><path d="M267.1 388.1 L234.3 475.9" stroke-width="1.38" opacity="0.19"/><path d="M265.7 387.5 L220.0 504.1" stroke-width="0.94" opacity="0.22"/><path d="M258.2 384.2 L203.7 493.6" stroke-width="0.95" opacity="0.30"/><path d="M251.6 380.6 L201.0 464.9" stroke-width="1.38" opacity="0.16"/><path d="M251.0 380.2 L179.8 496.5" stroke-width="1.22" opacity="0.25"/><path d="M249.3 379.2 L206.1 446.6" stroke-width="0.61" opacity="0.29"/><path d="M242.3 374.2 L161.3 478.4" stroke-width="1.23" opacity="0.12"/><path d="M236.9 369.7 L161.7 452.9" stroke-width="1.38" opacity="0.27"/><path d="M236.6 369.4 L162.1 450.9" stroke-width="0.93" opacity="0.28"/><path d="M234.8 367.7 L142.8 463.4" stroke-width="0.97" opacity="0.11"/><path d="M228.7 361.3 L169.6 412.2" stroke-width="1.38" opacity="0.28"/><path d="M224.7 356.2 L115.7 437.6" stroke-width="1.21" opacity="0.26"/><path d="M224.5 356.0 L144.0 415.8" stroke-width="0.63" opacity="0.14"/><path d="M222.8 353.7 L123.6 422.7" stroke-width="1.24" opacity="0.29"/><path d="M218.0 346.0 L107.8 407.8" stroke-width="1.37" opacity="0.24"/><path d="M215.3 340.7 L132.5 380.4" stroke-width="0.92" opacity="0.17"/><path d="M215.2 340.6 L91.7 399.8" stroke-width="0.98" opacity="0.30"/><path d="M213.8 337.5 L134.0 372.2" stroke-width="1.39" opacity="0.21"/><path d="M210.5 328.9 L87.9 368.5" stroke-width="1.20" opacity="0.20"/><path d="M209.0 323.6 L95.3 353.2" stroke-width="0.64" opacity="0.30"/><path d="M209.0 323.7 L107.8 350.1" stroke-width="1.25" opacity="0.18"/><path d="M208.1 319.8 L76.2 348.2" stroke-width="1.37" opacity="0.22"/><path d="M206.6 310.7 L134.0 318.9" stroke-width="0.91" opacity="0.30"/><path d="M206.2 305.8 L72.1 314.0" stroke-width="0.99" opacity="0.15"/></g>
+<circle cx="300" cy="300" r="94" fill="url(#moon)" stroke="#FFD9A0" stroke-width="1.6"/>
+<circle cx="300" cy="300" r="96" fill="none" stroke="#FFEAC2" stroke-width="3.2" opacity=".38"/>
+<circle cx="300" cy="300" r="99" fill="none" stroke="#FFB35E" stroke-width="2" opacity=".22"/>
+</g>
+</svg>

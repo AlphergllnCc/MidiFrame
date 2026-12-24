@@ -159,7 +159,7 @@ Renders composition `MidiBreakdownCover` at frame 0 via Remotion (`bundle` → `
 | `frame` | integer ≥ 0 | Explicit frame index; wins over `atSec` when both are given. |
 | `entry` | string | Optional custom Remotion entry. |
 
-Renders composition `MidiBreakdown` at the chosen frame. Returns the same artifact/metrics shape as `render_cover` plus `frame`, `atSec`, `fps`, `totalFrames`, `durationSec` in metrics. Out-of-range `atSec`/`frame` are clamped with a warning. Note: `atSec` counts from the start of the **video timeline** (cover first): demo `stillAtSec: 9.8` → frame 294 → content time 7.8 s → bar 4 (section B, five lanes active).
+Renders composition `MidiBreakdown` at the chosen frame. `output.profile` is honored: `preview` stills are 1920×1080, `final` stills are 3840×2160 (2× scale). With `narration.cues` in the spec, any cue covering the frame is drawn in the still; `inspect_frame` lists it under `file.texts`. Returns the same artifact/metrics shape as `render_cover` plus `frame`, `atSec`, `fps`, `totalFrames`, `durationSec` in metrics. Out-of-range `atSec`/`frame` are clamped with a warning. Note: `atSec` counts from the start of the **video timeline** (cover first): demo `stillAtSec: 9.8` → frame 294 → content time 7.8 s → bar 4 (section B, five lanes active).
 
 ## render_video
 
@@ -168,11 +168,12 @@ Renders composition `MidiBreakdown` at the chosen frame. Returns the same artifa
 | `out` | string (required) | `.mp4` / `.webm` / `.mkv` (`.mov`/`.m4v` also support audio mux; audio with other containers → `AUDIO_CONTAINER_UNSUPPORTED`). |
 | `spec` / `specPath` | — | Required, one of. |
 | `song` | object | Required unless `spec.song` embedded. |
+| `frameRange` | `[start, end]` | Optional 0-based **inclusive** frame range for short QA/4K samples, e.g. `[300,329]` renders 30 frames. Metrics count only the rendered frames. |
 | `entry` | string | Optional custom Remotion entry. |
 
-Renders composition `MidiBreakdown` with Remotion `renderMedia` (H.264, `yuv420p`, CRF 20 default; `output.bitrate` switches to video bitrate; fps/resolution from `output` or layout). Always renders **silent first**; when audio is resolved (argument `song.audio` → `spec.audio` → `song.audio` → `output.audio`) and `output.includeAudio !== false`, ffmpeg muxes AAC 48 kHz with video copied (`-c:v copy -c:a aac -ar 48000 -movflags +faststart`, optional `-ss offsetSec`, `-af volume=<gainDb>dB`, `-stream_loop -1` for `loop`). Audio missing → `AUDIO_NOT_FOUND`; ffmpeg missing → `FFMPEG_NOT_FOUND`; failure → `FFMPEG_FAILED`. The intermediate silent file is removed after a successful mux.
+Renders composition `MidiBreakdown` with Remotion `renderMedia`. **`output.profile`** controls the delivery tier: `preview` (default) → 1920×1080, CRF 28, H.264 `yuv420p`, low bitrate; `final` → 3840×2160 (2× scale), 30 fps, H.264 High / `yuv420p`, hard-CBR target `output.bitrate` (default 48M, accepted 40M–60M, `minrate=maxrate=bufsize`, x264 `filler=1`; measured ≈90% of target), with `crf:null`. `validate_spec` rejects invalid final combinations and will never silently downgrade. Always renders **silent first**; when audio is resolved (argument `song.audio` → `spec.audio` → `song.audio` → `output.audio`) and `output.includeAudio !== false`, ffmpeg muxes AAC 48 kHz with video copied (`-c:v copy -c:a aac -ar 48000 -movflags +faststart`, optional `-ss offsetSec`, `-af volume=<gainDb>dB`, `-stream_loop -1` for `loop`). Audio missing → `AUDIO_NOT_FOUND`; ffmpeg missing → `FFMPEG_NOT_FOUND`; failure → `FFMPEG_FAILED`. The intermediate silent file is removed after a successful mux.
 
-Returns artifact (`kind` from extension: mp4/webm/mkv…, path, bytes, sha256, mimeType, width, height) and metrics: `composition`, `width`, `height`, `fps`, `frames`, `nbFrames`, `durationSec`, `codec`, `bitRate`, `hasAudio`, `audioCodec`, `audioMuxed`, `bytes`, `sha256`, `ffprobe` (true when ffprobe facts were obtained). `logs` include progress percentages (0/25/50/75/100). Temp/scratch files live under `<cwd>/out/tmp` and are cleaned up; render timeout is 15 minutes (`RENDER_TIMEOUT`).
+Returns artifact (`kind` from extension: mp4/webm/mkv…, path, bytes, sha256, mimeType, width, height) and metrics: `composition`, `width`, `height`, `fps`, `frames`, `nbFrames`, `durationSec`, `codec`, `codecProfile`, `pixelFormat`, `profile`, `scale`, `targetVideoBitrate`, `bitRate`, `videoBitrateMbps`, `hasAudio`, `audioCodec`, `audioMuxed`, `bytes`, `sha256`, `ffprobe` (true when ffprobe facts were obtained). `logs` include progress percentages (0/25/50/75/100). Temp/scratch files live under `<cwd>/out/tmp` and are cleaned up; render timeout is 15 minutes (`RENDER_TIMEOUT`).
 
 Demo: `out/demo/demo.mp4` — 1920×1080, 30 fps, 674 frames, 22.4667 s, H.264, 3,333,731 bytes, `hasAudio:false` (the demo has no audio asset). Audio muxing is implemented but not exercised by the shipped demo (ffmpeg/ffprobe were present; no audio file is bundled).
 
@@ -250,7 +251,7 @@ if (!res.ok) throw new Error(`${res.code}: ${res.message}`);
 }
 ```
 
-`initialize` returns `serverInfo.name = "midi-breakdown-kit"`, `version = "0.1.0"`, tools capability, and instructions. `tools/list` returns all nine tools with `inputSchema` and `outputSchema` (both `type:"object"`). `tools/call` returns the envelope in `structuredContent` and text; protocol details over stdio (never logs on stdout). See `scripts/mcp-smoke.mjs` for a raw JSON-RPC transcript: `initialize → notifications/initialized → tools/list → tools/call`.
+`initialize` returns `serverInfo.name = "midi-breakdown-kit"`, `version = "0.2.0"`, tools capability, and instructions. `tools/list` returns all nine tools with `inputSchema` and `outputSchema` (both `type:"object"`). `tools/call` returns the envelope in `structuredContent` and text; protocol details over stdio (never logs on stdout). See `scripts/mcp-smoke.mjs` for a raw JSON-RPC transcript: `initialize → notifications/initialized → tools/list → tools/call`.
 
 ## Result validation
 
@@ -258,3 +259,7 @@ if (!res.ok) throw new Error(`${res.code}: ${res.message}`);
 - `schemas/tool-output.schema.json` — the envelope: required `ok, code, artifacts, metrics, warnings, logs`; optional payload keys allowed (`issues`, `summary`, `spec`, `schema`, `song`, `file`, `tools`, `blocks`, `valid`, `name`, `tool`, …); `additionalProperties` allowed for tool-specific fields.
 - `validateToolArgs` validates a call's arguments before dispatch; invalid args → `VALIDATION_ERROR` with `issues`. `dispatchTool` never throws for invalid input.
 - `npm run verify` checks that `get_schema` output for `spec`, `input`, `output` and `input:render_still` is Ajv-meta-valid and that the bundled schemas are valid.
+
+## Narration in the tool flow (v0.2)
+
+Narration is plain data in the spec: `spec.narration.cues = [{id?, startSec, endSec, text, speaker?}]`, **global seconds** (0 = first film frame). `validate_spec` / `resolve_spec` validate cues (non-empty text, `0 ≤ startSec < endSec`; overlaps and end-beyond-film are warnings; `NARRATION_*` issue codes). The built-in `narration` block (`blocks.order` includes `"narration"`, default on with no cues) draws the active cue on the cover/content/end phases; no active cue → nothing drawn. Pass the same exported Spec JSON to `render_still` (frame inside a cue) and `render_video` to include narration; `inspect_frame` returns `file.texts`. Studio 「解说词」 edits/exports these cues; agent must not invent or rewrite user narration. See `docs/SPEC.md#narration`.

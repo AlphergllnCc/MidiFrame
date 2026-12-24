@@ -194,6 +194,43 @@ Rendered as the closing phase of the video timeline. Props: `kicker`, `title`, `
 ### `overlay`
 Sits on top of the content area (after all blocks in the order). Props: `opacity` (default 1) and `frame` (default `false`: draw an accent frame inset by the overlay geometry). Ambient particles are controlled by `motion.particles`, not by this block.
 
+### `narration` (added in v0.2)
+Renders the active narration cue as a lower-third overlay on **all phases** (cover, content, end card). It is a normal block: put `"narration"` in `blocks.order` (the demo specs and the default order do), and use `blocks.narration = {enabled, props, style}`; set it to `null` or `enabled:false` to hide all cues without deleting them. It is not part of the per-screen `contentOrder`, so it never shifts the roll layout. With no cue covering the current time the block renders nothing (pixel-identical to a spec without narration).
+
+Props (`blocks.narration.props`, all optional; `null`/omitted falls back to theme tokens):
+
+| Prop | Default | Meaning |
+| --- | --- | --- |
+| `position` | `"bottom"` | `bottom` (lower third above the safe area) or `top`. |
+| `width` | `null` → 72% of `layout.width` | Card max width; clamped to the safe area. |
+| `maxLines` | 3 | Text is clamped with ellipsis after this many lines. |
+| `showSpeaker` | true | Show the cue's `speaker` label when non-empty. |
+| `bg`, `color`, `border`, `accent`, `speakerColor` | theme `narrationBg` / `narrationText` / `narrationBorder` / `narrationAccent` / `narrationSpeaker` | Per-block colour overrides. |
+| `radius`, `padding`, `fontSize`, `lineHeight`, `fontWeight` | `0`, `14px 22px`, `30`, `1.45`, `500` | Geometry / typography (px numbers or CSS strings). |
+| `bottom`, `top`, `left`, `right` | safe-area derived | Explicit inset offsets in px. |
+
+`blocks.narration.style` is applied last to the root, as with every block. Default theme tokens (`theme.colors.narrationText`, `narrationBg`, `narrationBorder`, `narrationAccent`, `narrationSpeaker`; `theme.fonts.narration`) live in `src/spec/defaults.ts` and can be overridden in any spec.
+
+## Narration (`spec.narration.cues`)
+
+Narration is **user-authored data in the spec**, written by the Studio 「解说词」 tab (or by an editor/import): the JSON Spec is the single source of truth. The agent renders the exported spec as-is and **must not invent, rewrite or silently drop cues**.
+
+```json
+"narration": {
+  "cues": [
+    { "id": "cue-01", "startSec": 9.8, "endSec": 13.2, "text": "此刻铺底进来，像光换了一层。", "speaker": "讲解" }
+  ]
+}
+```
+
+- **Time base: GLOBAL seconds** on the finished film — `0` is the first frame, including cover, content and end card. `contentSec = globalSec − coverSeconds` (demo cover = 2.0 s). The Studio shows both global and content time and the current bar; the `narration` block also matches on `timeSec` (global). Do not add the cover offset twice.
+- `id` is optional (the Studio generates one); `speaker` is optional. `text` must be non-empty. `startSec ≥ 0`, `endSec > startSec`; `startSec` beyond the film is invalid and a cue end beyond the film is a warning (clipped at the end). **Overlaps are allowed** and reported as warnings: the **first matching cue in array order wins**.
+- Arrays replace: `narration.cues` replaces the default list as a whole (so `"narration": {"cues": []}` clears it). Objects deep-merge (`narration: {}` keeps defaults). Omitting `narration` uses the default `{cues: []}` and draws nothing.
+- `validate_spec` reports `NARRATION_*` issues (`/narration/cues/<i>/text`, `/startSec`, `/endSec`, …) plus overlap / out-of-range warnings; `resolve_spec` returns the effective `narration` and warnings. Cue validation is independent of whether the block is enabled.
+- **Rendering:** `render_still` / `render_video` with the same spec include narration automatically. Pick a still frame inside a cue (`startSec ≤ frame/fps < endSec`, global). The block draws nothing outside cues, so a still in a gap is unchanged. `inspect_frame` returns `texts` in `file.texts` (from all blocks, including the active cue).
+- **Studio:** right-hand 「解说词」 tab. 「+ 添加解说词」 starts at the current playhead; drag a bar to move, drag an edge handle to trim, click to seek, edit text, `−1f/+1f`, snap to 0.1 s or 0 s, delete; overlaps show a warning. 「导出解说词 JSON」 emits `{format:"midi-breakdown-narration",formatVersion:1,timeBase:"global-sec",narration:{cues:[…]}}`; import accepts that file, `{cues:[…]}`, or a full spec; 「导出 Spec JSON」 always includes `narration`.
+- **AI loop:** user writes in Studio → export Spec JSON → `validate_spec`/`resolve_spec` → `render_still` (frame inside a cue) → inspect the text → `render_video profile="preview"` → acceptance → `profile="final"`. See [skills/narration-editor/SKILL.md](../skills/narration-editor/SKILL.md).
+
 ## Rules
 
 | Key | Default | Meaning |
@@ -232,11 +269,12 @@ Timeline: `coverSeconds` + content duration (= last bar end; `max(last note, las
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `resolution` | `null` → layout size | `"1920x1080"` or `{width,height}`; drives render size. |
-| `fps` | `null` → `layout.fps` | Render fps (≤ 120). |
+| `profile` | `"preview"` | `"preview"` (1080 review, CRF 28) or `"final"` (4K delivery, 2× scale, hard-CBR 48 Mbps). See the delivery gate below. |
+| `resolution` | `null` → profile output size | `"1920x1080"` / `"3840x2160"` or `{width,height}`. Preview default = layout size (must be 1920×1080); final is fixed 3840×2160 and an explicit other value is a validation error. |
+| `fps` | `null` → `layout.fps` | Render fps (≤ 120). Preview default = 30; final requires 30. |
 | `codec` | `"h264"` | `h264` \| `h265` \| `vp8` \| `vp9` \| `av1`. |
-| `crf` | 20 | H.264 quality (0–51); ignored when `bitrate` is set. |
-| `bitrate` | `null` | e.g. `"4M"`; when set, Remotion uses `videoBitrate`. |
+| `crf` | `null` → 28 for preview | Preview H.264 quality (0–51). Final must have `crf: null` (hard-CBR only); a number with `profile:"final"` is a validation error. |
+| `bitrate` | `null` → `"48M"` for final | Preview: optional `videoBitrate`, e.g. `"4M"`. Final: target 48M by default; accepted **40M–60M**; delivered as hard-CBR (`minrate=maxrate=bufsize=target`, x264 `filler=1`), measured around 90% of target. |
 | `audio` | `null` | `null` \| path string (via spec-level `audio`/`song.audio`) \| `{path, offsetSec?, gainDb?, bitrate?, loop?}`. |
 | `includeAudio` | true | If false, the video stays silent even when audio is configured. |
 | `stillAtSec` | `null` → 0 | Default time for `render_still` when `atSec` is not given. |
@@ -245,6 +283,13 @@ Timeline: `coverSeconds` + content duration (= last bar end; `max(last note, las
 Video is always rendered **silent first** (H.264, `yuv420p`); when audio is configured and `includeAudio` is true, ffmpeg muxes it (`-c:v copy -c:a aac -ar 48000 -movflags +faststart`, `-ss` offset via `offsetSec`, `-af volume=<gainDb>dB`, optional `-stream_loop -1`). Only `.mp4`, `.m4v`, `.mov` outputs support audio muxing (`AUDIO_CONTAINER_UNSUPPORTED` otherwise); missing ffmpeg yields `FFMPEG_NOT_FOUND`. `render_cover` and `render_still` never mux audio. The demo does not include audio, so the demo MP4 is silent (`hasAudio:false`); muxing code exists but is not exercised by the shipped demo.
 
 Audio path precedence: tool argument `song.audio` → `spec.audio` → `song.audio` → `output.audio`; a string path is normalized to `{path}`. Relative audio paths resolve against the spec directory (or cwd).
+
+### Delivery gate: preview → acceptance → final 4K
+
+1. `profile:"preview"` (default): 1920×1080, CRF 28, low bitrate. Use it for stills and review films; do not jump to 4K.
+2. After the still and preview are **accepted by the user/host**, and only then, set `profile:"final"`. Final forces 3840×2160, 30 fps, H.264 High / `yuv420p`, hard-CBR 48M default (40M–60M allowed), `crf:null`; `layout` must be 1920×1080@30 so 2× scaling is exact. Silent by default; optional AAC mux.
+3. Never render final before approval; never silently downgrade resolution or bitrate. An invalid combination fails validation loudly — it is not auto-fixed to a lower tier.
+4. Measured sample: 30 frames (1.0 s, `--frame-range '[300,329]'`) → 3840×2160, 30 fps, H.264 High / `yuv420p`, **43.2 Mbps**, 5,402,566 bytes; 4K still → 3840×2160. Full 4K film was not rendered. `inspect_frame` exposes `codecProfile`, `pixelFormat`, measured `bitRate` and `videoBitrateMbps`.
 
 ## Embedded song / SongData
 

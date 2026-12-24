@@ -98,6 +98,8 @@ export interface AudioOutSpec {
 }
 
 export interface OutputSpec {
+  /** Delivery profile: preview = 1920x1080 review render, final = true 3840x2160 high-bitrate delivery. */
+  profile: "preview" | "final";
   resolution: string | { width: number; height: number } | null;
   fps: number | null;
   codec: "h264" | "h265" | "vp8" | "vp9" | "av1";
@@ -193,11 +195,28 @@ export interface ResolvedSpec {
   theme: ThemeSpec;
   layout: LayoutSpec;
   blocks: BlocksSpec;
+  /** Optional narration overlay. Cue times are GLOBAL seconds (0 = first frame, including cover/intro). */
+  narration?: NarrationSpec;
   rules: RulesSpec;
   motion: MotionSpec;
   output: OutputSpec;
   song?: SongData | null;
   audio?: string | AudioOutSpec | null;
+  [key: string]: any;
+}
+
+/** One narration cue. startSec/endSec are GLOBAL seconds (0 = first frame of the composition, cover included). */
+export interface NarrationCue {
+  id?: string;
+  startSec: number;
+  endSec: number;
+  text: string;
+  speaker?: string;
+  [key: string]: any;
+}
+
+export interface NarrationSpec {
+  cues: NarrationCue[];
   [key: string]: any;
 }
 

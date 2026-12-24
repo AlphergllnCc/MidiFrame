@@ -6,8 +6,9 @@ import { LyricsBlock } from "./LyricsBlock.js";
 import { FooterBlock } from "./FooterBlock.js";
 import { EndCardBlock } from "./EndCardBlock.js";
 import { OverlayBlock } from "./OverlayBlock.js";
+import { NarrationBlock } from "./NarrationBlock.js";
 
-/** Register the seven built-in blocks. Importing this module is idempotent. */
+/** Register the eight built-in blocks. Importing this module is idempotent. */
 export function registerBuiltinBlocks(): void {
   registerBlock("cover", CoverBlock);
   registerBlock("header", HeaderBlock);
@@ -16,6 +17,7 @@ export function registerBuiltinBlocks(): void {
   registerBlock("footer", FooterBlock);
   registerBlock("endCard", EndCardBlock);
   registerBlock("overlay", OverlayBlock);
+  registerBlock("narration", NarrationBlock);
 }
 
 registerBuiltinBlocks();

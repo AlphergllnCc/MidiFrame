@@ -33,7 +33,7 @@ test("MCP stdio server: initialize, tools/list and tools/call succeed over the o
   assert.equal(call.contentTextMatchesEnvelope, true);
   assert.equal(call.envelope.ok, true);
   assert.equal(call.envelope.tools.length, 9);
-  assert.equal(call.envelope.blocks.length, 7);
+  assert.equal(call.envelope.blocks.length, 8);
   const val = byStep["tools/call validate_spec"].response;
   assert.equal(val.isError, false);
   assert.equal(val.envelope.valid, true);

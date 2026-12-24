@@ -11,7 +11,8 @@ import { loadSchema } from "../schemas.js";
 import { checkSchemaObject, formatIssues, validateSpecObject, validateToolArgs, type SpecIssue } from "../spec/validate.js";
 import { resolveSpec } from "../spec/resolve.js";
 import { parseMidi } from "../midi/parse.js";
-import { renderCover, renderStillTool, renderVideo, type RenderStillArgs, type RenderToolArgs } from "../render/index.js";
+import { renderCover, renderStillTool, renderVideo, type RenderStillArgs, type RenderToolArgs, type RenderVideoArgs } from "../render/index.js";
+import { getTimeline } from "../engine/timeline.js";
 import { imageDimensions, probeVideo } from "../render/probe.js";
 import { runProcess } from "../render/process.js";
 import { artifactOf, failure, success, toFailure, type ArtifactInfo, type ToolResult } from "../result.js";
@@ -85,6 +86,7 @@ const BLOCKS = [
   { name: "footer", phase: "bars", summary: "Bottom bar: timeline, legend, page counter, brand line.", configurable: ["props.*", "style.*"] },
   { name: "endCard", phase: "outro", summary: "Closing card: headline, subline, logo, background (image or color).", configurable: ["props.*", "style.*"] },
   { name: "overlay", phase: "always", summary: "Full-frame overlay: vignette/grain/particles/custom text (z-order above other blocks).", configurable: ["props.*", "style.*", "motion.particles.enabled"] },
+  { name: "narration", phase: "always", summary: "Lower-third subtitle from spec.narration.cues (global seconds) on cover/content/end phases; draws nothing when no cue covers the time.", configurable: ["narration.cues[]", "props.*", "style.*", "theme.colors.narration*"] },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -322,11 +324,22 @@ function preRender(args: Record<string, any>, cwd: string, needSong: boolean): {
   const song = readSongForRender(resolved as any, args, needSong);
   const warnings: string[] = [];
   const out = resolved.output;
-  if (out?.resolution && resolved.layout && out.resolution !== `${resolved.layout.width}x${resolved.layout.height}`) {
-    warnings.push(`output.resolution=${out.resolution} differs from layout ${resolved.layout.width}x${resolved.layout.height}; layout wins as the rendering canvas.`);
+  if (out?.profile === "final" && out.resolution !== "3840x2160") {
+    warnings.push(`output.profile=final should resolve to 3840x2160; got output.resolution=${out.resolution}. Layout=${resolved.layout?.width}x${resolved.layout?.height}.`);
   }
-  if (typeof out?.fps === "number" && resolved.layout?.fps && out.fps !== resolved.layout.fps) {
-    warnings.push(`output.fps=${out.fps} differs from layout.fps=${resolved.layout.fps}; layout.fps is used for frames, output.fps is passed to the encoder.`);
+  const cues = Array.isArray((resolved as any).narration?.cues) ? (resolved as any).narration.cues : [];
+  if (cues.length && (out?.profile === "final" || out?.profile === "preview")) {
+    const tl = getTimeline(resolved as any, song);
+    cues.forEach((cue: any, i: number) => {
+      const s = Number(cue?.startSec);
+      const e = Number(cue?.endSec);
+      const id = cue?.id ?? `#${i + 1}`;
+      if (Number.isFinite(s) && s >= tl.totalSeconds) {
+        warnings.push(`narration cue ${id} starts at ${s}s, at/after the composition end (${Math.round(tl.totalSeconds * 1000) / 1000}s); it will never be shown.`);
+      } else if (Number.isFinite(e) && e > tl.totalSeconds + 1e-6) {
+        warnings.push(`narration cue ${id} ends at ${e}s, after the composition end (${Math.round(tl.totalSeconds * 1000) / 1000}s); it is truncated visually.`);
+      }
+    });
   }
   return { spec: resolved, song, specPath, warnings };
 }
@@ -350,7 +363,7 @@ async function renderStillToolEntry(args: Record<string, any>, cwd: string): Pro
 
 async function renderVideoTool(args: Record<string, any>, cwd: string): Promise<ToolResult> {
   const pre = preRender(args, cwd, true);
-  const res = await renderVideo({ spec: pre.spec, song: pre.song, specPath: pre.specPath, out: args.out, cwd, ...(args.entry !== undefined ? { entry: args.entry } : {}) } as RenderToolArgs);
+  const res = await renderVideo({ spec: pre.spec, song: pre.song, specPath: pre.specPath, out: args.out, cwd, frameRange: args.frameRange ?? null, ...(args.entry !== undefined ? { entry: args.entry } : {}) } as RenderVideoArgs);
   return prependWarnings(res, pre.warnings);
 }
 
@@ -389,9 +402,12 @@ async function inspectFrameTool(args: Record<string, any>, cwd: string): Promise
     nbFrames: probe.nbFrames,
     durationSec: probe.durationSec,
     codec: probe.codec,
+    codecProfile: probe.codecProfile,
+    pixelFormat: probe.pixelFormat,
+    bitRate: probe.bitRate,
+    videoBitrateMbps: probe.bitRate != null ? Math.round((probe.bitRate / 1_000_000) * 10) / 10 : null,
     hasAudio: probe.hasAudio,
     audioCodec: probe.audioCodec,
-    bitRate: probe.bitRate,
   };
 
   const artifacts: ArtifactInfo[] = [];
@@ -431,9 +447,13 @@ async function inspectFrameTool(args: Record<string, any>, cwd: string): Promise
       nbFrames: probe.nbFrames,
       durationSec: probe.durationSec,
       bytes: stat.size,
+      codec: probe.codec,
+      codecProfile: probe.codecProfile,
+      pixelFormat: probe.pixelFormat,
+      bitRate: probe.bitRate,
       ...(extracted ? { extractedAtSec: extracted.atSec } : {}),
     },
-    logs: [`ffprobe: ${probe.width}x${probe.height} @ ${probe.fps}fps, ${probe.nbFrames ?? "?"} frames, ${probe.durationSec}s, ${probe.codec}${probe.hasAudio ? ` + ${probe.audioCodec ?? "audio"}` : " (no audio)"}`],
+    logs: [`ffprobe: ${probe.width}x${probe.height} @ ${probe.fps}fps, ${probe.nbFrames ?? "?"} frames, ${probe.durationSec}s, ${probe.codec}${probe.codecProfile ? ` ${probe.codecProfile}` : ""}${probe.pixelFormat ? ` / ${probe.pixelFormat}` : ""}${probe.bitRate != null ? ` @ ${(probe.bitRate / 1_000_000).toFixed(1)} Mbps` : ""}${probe.hasAudio ? ` + ${probe.audioCodec ?? "audio"}` : " (no audio)"}`],
   });
 }
 

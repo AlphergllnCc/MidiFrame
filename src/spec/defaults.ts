@@ -4,6 +4,7 @@ import type {
   FontSpec,
   LayoutSpec,
   MotionSpec,
+  NarrationSpec,
   OutputSpec,
   ProjectSpec,
   ResolvedBlock,
@@ -64,12 +65,18 @@ export const DEFAULT_THEME: ThemeSpec = {
     progressFill: "#7DA42B",
     particles: "#D7F06B",
     frame: "#D7F06B",
+    narrationText: "#F7F8EE",
+    narrationBg: "rgba(7, 22, 15, 0.86)",
+    narrationBorder: "rgba(247, 248, 238, 0.22)",
+    narrationAccent: "#D7F06B",
+    narrationSpeaker: "#D7F06B",
   },
   fonts: {
     display: '"Bahnschrift", "Segoe UI", Arial, sans-serif',
     body: '"Georgia", "Times New Roman", "Songti SC", SimSun, "Noto Serif CJK SC", serif',
     sans: '"Segoe UI", "Microsoft YaHei", "PingFang SC", Arial, sans-serif',
     mono: '"Cascadia Mono", Consolas, "Courier New", monospace',
+    narration: '"Segoe UI", "Microsoft YaHei", "PingFang SC", Arial, sans-serif',
   },
   fontWeights: { regular: 400, medium: 500, semibold: 600, bold: 700, black: 800 },
   spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 },
@@ -196,10 +203,11 @@ export const DEFAULT_MOTION: MotionSpec = {
 };
 
 export const DEFAULT_OUTPUT: OutputSpec = {
+  profile: "preview",
   resolution: null,
   fps: null,
   codec: "h264",
-  crf: 20,
+  crf: null,
   bitrate: null,
   audio: null,
   includeAudio: true,
@@ -229,7 +237,7 @@ export const DEFAULT_PROJECT: ProjectSpec = {
 };
 
 export const DEFAULT_BLOCKS: BlocksSpec = {
-  order: ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay"],
+  order: ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay", "narration"],
   cover: {
     enabled: true,
     props: {
@@ -324,7 +332,28 @@ export const DEFAULT_BLOCKS: BlocksSpec = {
     props: { opacity: 1, frame: false },
     style: {},
   },
+  narration: {
+    enabled: true,
+    props: {
+      position: "bottom",
+      maxWidthPct: 74,
+      bottomPct: 6,
+      topPct: 6,
+      align: "center",
+      showSpeaker: true,
+      fontSize: 32,
+      lineHeight: 1.42,
+      paddingX: 28,
+      paddingY: 14,
+      radius: 16,
+      gap: 16,
+    },
+    style: {},
+  },
 };
+
+/** Narration cues are optional; an empty list is the default and renders nothing. Times are GLOBAL seconds. */
+export const DEFAULT_NARRATION: NarrationSpec = { cues: [] };
 
 export function defaultSpec(): ResolvedSpec {
   return {
@@ -336,6 +365,7 @@ export function defaultSpec(): ResolvedSpec {
     rules: structuredClone(DEFAULT_RULES),
     motion: structuredClone(DEFAULT_MOTION),
     output: structuredClone(DEFAULT_OUTPUT),
+    narration: structuredClone(DEFAULT_NARRATION),
     audio: null,
     song: null,
   };
@@ -1229,6 +1259,86 @@ export function overlayStyles(spec: ResolvedSpec): Record<string, CSSProperties>
       border: `1px solid ${th.colors.frame}`,
       borderRadius: th.radii.frame,
       opacity: th.alpha.high,
+    },
+  };
+}
+
+/* ---------------------------- narration styles ---------------------------- */
+
+/**
+ * Lower-third narration card. Every colour, font and geometry value is read from
+ * theme tokens / layout safe areas / `blocks.narration.props`, so a spec can restyle
+ * the overlay without touching code. `blocks.narration.style` is applied last by
+ * NarrationBlock as a root inline-style override.
+ */
+export function narrationStyles(spec: ResolvedSpec): Record<string, CSSProperties> {
+  const th = spec.theme;
+  const l = spec.layout;
+  const p = blockOf(spec, "narration")?.props ?? {};
+  const num = (v: any, fallback: number, lo: number, hi: number): number => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
+  };
+  const isTop = p.position === "top";
+  const narrationFont = th.fonts.narration ?? th.fonts.sans;
+  const narrationFamily = typeof narrationFont === "string" ? narrationFont : narrationFont?.family;
+  const sansFamily = typeof th.fonts.sans === "string" ? th.fonts.sans : th.fonts.sans?.family;
+  const offsetPct = num(isTop ? p.topPct : p.bottomPct, 6, 0, 45);
+  const align = p.align === "left" ? "flex-start" : p.align === "right" ? "flex-end" : "center";
+  return {
+    root: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      [isTop ? "top" : "bottom"]: `${offsetPct}%`,
+      display: "flex",
+      justifyContent: align,
+      paddingLeft: l.safeArea.left,
+      paddingRight: l.safeArea.right,
+      zIndex: 26,
+      pointerEvents: "none",
+      opacity: num(p.opacity, 1, 0, 1),
+    },
+    card: {
+      position: "relative",
+      display: "flex",
+      flexDirection: "row",
+      alignItems: "stretch",
+      gap: num(p.gap, 16, 0, 80),
+      maxWidth: `${num(p.maxWidthPct, 74, 20, 100)}%`,
+      backgroundColor: String(p.bg ?? th.colors.narrationBg),
+      border: `1px solid ${String(p.border ?? th.colors.narrationBorder)}`,
+      borderRadius: num(p.radius, Number(th.radii.card) || 16, 0, 80),
+      padding: `${num(p.paddingY, 14, 0, 80)}px ${num(p.paddingX, 28, 0, 120)}px`,
+      boxShadow: th.shadows?.panel,
+      color: String(p.color ?? th.colors.narrationText),
+      fontFamily: narrationFamily ?? sansFamily,
+      fontSize: num(p.fontSize, 32, 12, 120),
+      lineHeight: num(p.lineHeight, 1.42, 1, 2.4),
+    },
+    accent: {
+      flex: "0 0 auto",
+      width: 4,
+      borderRadius: 999,
+      backgroundColor: String(p.accent ?? th.colors.narrationAccent),
+    },
+    content: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 4,
+      minWidth: 0,
+    },
+    speaker: {
+      fontFamily: sansFamily,
+      fontWeight: Number(th.fontWeights.semibold ?? 600),
+      fontSize: "0.62em",
+      letterSpacing: "0.12em",
+      textTransform: "uppercase",
+      color: String(p.speakerColor ?? th.colors.narrationSpeaker),
+    },
+    text: {
+      whiteSpace: "pre-wrap",
+      fontWeight: Number(p.fontWeight ?? th.fontWeights.medium ?? 500),
     },
   };
 }

@@ -125,7 +125,7 @@ try {
   const initRes = await request("initialize", {
     protocolVersion: "2025-06-18",
     capabilities: {},
-    clientInfo: { name: "midi-breakdown-kit-smoke", version: "0.1.0" },
+    clientInfo: { name: "midi-breakdown-kit-smoke", version: "0.2.0" },
   });
   const init = initRes.result ?? null;
   record.steps.push({
@@ -217,7 +217,7 @@ try {
   });
   record.checks.getSchema = Boolean(sch && sch.ok === true && sch.schema && sch.schema.type === "object" && sch.schema.properties);
 
-  record.stderrHasReady = /ready \(v0\.1\.0, 9 tools\) on stdio/.test(stderrText);
+  record.stderrHasReady = /ready \(v\d+\.\d+\.\d+, 9 tools\) on stdio/.test(stderrText);
   record.protocolErrors = protocolErrors;
   record.stdoutNonProtocolLines = protocolErrors.length;
   const allOk = Object.values(record.checks).every(Boolean) && protocolErrors.length === 0;

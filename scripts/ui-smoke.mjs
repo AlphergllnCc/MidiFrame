@@ -26,6 +26,8 @@ const OUT = path.join(ROOT, "out");
 const REPORT = path.join(OUT, "ui-smoke.json");
 const SHOT = path.join(OUT, "ui-spec-studio.png");
 const SHOT_AGENT = path.join(OUT, "ui-spec-studio-agent.png");
+const SHOT_NARRATION = path.join(OUT, "ui-narration-editor.png");
+const NARRATION_EXPORT = path.join(OUT, "ui-narration-export.json");
 const EXPORTED = path.join(OUT, "ui-exported-spec.json");
 const DEMO_MIDI = path.join(ROOT, "examples", "demo", "demo-music.mid");
 const startedAt = new Date().toISOString();
@@ -193,6 +195,15 @@ try {
       validation: document.querySelector("#validationChip")?.textContent?.trim(),
       bodyScroll: { w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight },
       viewport: { w: window.innerWidth, h: window.innerHeight },
+      brandTitle: getComputedStyle(document.querySelector(".brand-title")).fontSize,
+      brandLogo: (() => { const el = document.querySelector(".brand-logo"); if (!el) return null; return { src: el.getAttribute("src"), natural: [el.naturalWidth, el.naturalHeight], rendered: [Math.round(el.getBoundingClientRect().width), Math.round(el.getBoundingClientRect().height)] }; })(),
+      field: getComputedStyle(document.documentElement).getPropertyValue("--field").trim(),
+      paper: getComputedStyle(document.documentElement).getPropertyValue("--paper").trim(),
+      deep: getComputedStyle(document.documentElement).getPropertyValue("--deep").trim(),
+      amber: getComputedStyle(document.documentElement).getPropertyValue("--amber").trim(),
+      bodyBg: getComputedStyle(document.body).backgroundColor,
+      agentBg: getComputedStyle(document.querySelector("#helpOpen")).backgroundColor,
+      panelRadius: getComputedStyle(document.querySelector(".panel.left")).borderRadius,
     };
   });
   result.measurements.layout = layout;
@@ -205,6 +216,13 @@ try {
   record("layout.title", /Spec Studio/.test(layout.title), layout.title);
   record("layout.presetsAndTracks", layout.presets === 3 && layout.tracks === 5, `presets=${layout.presets} tracks=${layout.tracks}`);
   record("validation.initialValid", /Spec 有效/.test(layout.validation ?? ""), layout.validation);
+  const w3Ok =
+    layout.field === "#2856a0" && layout.paper === "#f7f3e8" && layout.deep === "#0c0b0a" && layout.amber === "#e39a5c" &&
+    layout.bodyBg === "rgb(40, 86, 160)" && layout.agentBg === "rgb(12, 11, 10)" && layout.panelRadius === "0px" &&
+    parseFloat(layout.brandTitle) >= 40 && !!layout.brandLogo && /alpherg-logo-white\.svg/.test(layout.brandLogo.src ?? "") && layout.brandLogo.natural[0] > 0 &&
+    layout.brandLogo.rendered[1] === 54 && Math.abs(layout.brandLogo.rendered[0] / layout.brandLogo.rendered[1] - 16 / 9) < 0.03;
+  result.measurements.swissChrome = { tokens: { field: layout.field, paper: layout.paper, deep: layout.deep, amber: layout.amber }, bodyBg: layout.bodyBg, brandTitle: layout.brandTitle, brandLogo: layout.brandLogo };
+  record("layout.swissChromeAndLogo", w3Ok, `field=${layout.field} body=${layout.bodyBg} brand=${layout.brandTitle} logo=${layout.brandLogo?.rendered?.join("x")} (${layout.brandLogo?.src})`);
   await page.screenshot({ path: path.join(OUT, "ui-smoke-initial.png") });
 
   // ---- 1b. AI hand-off entry: top-bar button + left-column hint open the same panel -----
@@ -230,6 +248,8 @@ try {
       buttons: { copyMcp: btnEnabled("#copyMcp"), copyPrompt: btnEnabled("#copyPrompt"), copyCli: btnEnabled("#copyCli"), close: btnEnabled("#helpClose") },
       hintText: text("#agentHint"),
       topEntryText: text("#helpOpen"),
+      workflow: text("#agentWorkflow"),
+      workflowSteps: [...document.querySelectorAll("#agentWorkflow .agent-flow-steps span")].map((el) => el.textContent?.trim() ?? ""),
     };
   });
   await page.screenshot({ path: SHOT_AGENT });
@@ -253,6 +273,15 @@ try {
     Object.values(agentPanel.buttons).every(Boolean);
   result.measurements.agentAccess = { hintVisible, topEntryVisible, shot: result.artifacts.agentShot, cards: agentPanel.cards, selfChecks: agentPanel.selfChecks.map((s) => s.id), buttons: agentPanel.buttons };
   record("agentAccess.modal", hintVisible && topEntryVisible && agentPanelOk, `cards=${agentPanel.cards} selfChecks=${agentPanel.selfChecks.length} hint=${hintVisible} top=${topEntryVisible}`);
+  const workflowOk =
+    ["describe_capabilities", "get_schema", "parse_midi", "validate_spec", "render_still", "preview", "final", "4K", "禁止", "确认"].every((k) => agentPanel.workflow.includes(k)) &&
+    agentPanel.workflowSteps.length >= 6 &&
+    /profile=final|profile:"final"/.test(agentPanel.prompt) &&
+    agentPanel.prompt.includes("禁止") &&
+    agentPanel.prompt.includes("没确认静帧") &&
+    agentPanel.prompt.includes("4K");
+  result.measurements.agentWorkflow = { steps: agentPanel.workflowSteps, promptMentionsGate: /profile=final|profile:"final"/.test(agentPanel.prompt) };
+  record("agentAccess.workflow", workflowOk, `${agentPanel.workflowSteps.length} steps; prompt gate=${/profile=final/.test(agentPanel.prompt)}; 禁止/确认 text present`);
 
   // Copy buttons must really write to the clipboard (MCP config + prompt), not just look nice.
   await page.locator("#copyMcp").click();
@@ -364,6 +393,98 @@ try {
   result.artifacts.screenshot = { path: SHOT, bytes: shotBuf.length, width: shotPng.width, height: shotPng.height, sha256: sha256(shotBuf) };
   record("screenshot", shotPng.width === 1920 && shotPng.height === 1080 && shotBuf.length > 100_000, `${shotBuf.length} bytes ${shotPng.width}x${shotPng.height}`);
 
+  // ---- 7b. narration editor: add cue at playhead → edit text → spec state → live preview → drag/seek → render_still ----
+  const narrationText = "此刻铺底进来，像光换了一层。";
+  await page.locator('[data-tab="narration"]').click();
+  await page.waitForTimeout(400);
+  await page.locator("#narrationAdd").click();
+  await page.waitForTimeout(450);
+  const startAfterAdd = Number(await page.locator('input[data-cue-start="0"]').inputValue());
+  const endAfterAdd = Number(await page.locator('input[data-cue-end="0"]').inputValue());
+  await page.locator('textarea[data-cue-text="0"]').fill(narrationText);
+  await page.waitForTimeout(550);
+  const narrAtAdd = await page.evaluate(() => ({
+    rows: document.querySelectorAll(".cue-row").length,
+    bars: document.querySelectorAll(".cue-bar").length,
+    playerText: (document.querySelector("#playerFrame")?.textContent ?? "").includes("此刻铺底进来，像光换了一层。"),
+    activeRows: document.querySelectorAll(".cue-row.active").length,
+    activeBars: document.querySelectorAll(".cue-bar.active").length,
+    now: document.querySelector("#narrationNow")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+  }));
+
+  // drag the END handle on the timeline → endSec must grow
+  const endHandle = page.locator('[data-testid="cue-bar-0"] [data-cue-handle="end"]');
+  const hb = await endHandle.boundingBox();
+  let endAfterDrag = endAfterAdd;
+  if (hb) {
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(hb.x + hb.width / 2 + 58, hb.y + hb.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(450);
+    endAfterDrag = Number(await page.locator('input[data-cue-end="0"]').inputValue());
+  }
+  // seek to 10.0s (frame 300): inside the cue → row + bar + Player overlay highlight
+  await setNative(page, "#seekSlider", 300);
+  await page.waitForTimeout(950);
+  const narrAfterSeek = await page.evaluate(() => ({
+    frame: document.querySelector("#frameReadout")?.textContent?.trim(),
+    activeRows: document.querySelectorAll(".cue-row.active").length,
+    activeBars: document.querySelectorAll(".cue-bar.active").length,
+    playerText: (document.querySelector("#playerFrame")?.textContent ?? "").includes("此刻铺底进来，像光换了一层。"),
+    overlayText: (document.querySelector("#playerFrame [data-block='narration']")?.textContent ?? "").trim(),
+    cuesInSpec: null,
+  }));
+  await page.screenshot({ path: SHOT_NARRATION });
+  const narrShotBuf = fs.readFileSync(SHOT_NARRATION);
+  const narrShotPng = PNG.sync.read(narrShotBuf);
+  result.artifacts.narrationShot = { path: SHOT_NARRATION, bytes: narrShotBuf.length, width: narrShotPng.width, height: narrShotPng.height, sha256: sha256(narrShotBuf) };
+
+  // export the narrator's cues JSON
+  let narrationExport = null;
+  try {
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), page.locator("#narrationExport").click()]);
+    await download.saveAs(NARRATION_EXPORT);
+    narrationExport = JSON.parse(fs.readFileSync(NARRATION_EXPORT, "utf8"));
+    result.artifacts.narrationExport = { path: NARRATION_EXPORT, suggestedName: download.suggestedFilename(), bytes: fs.statSync(NARRATION_EXPORT).size };
+  } catch (e) {
+    result.errors.push(`narration export: ${e.message}`);
+  }
+
+  // real render_still from the UI with the narration overlay on screen
+  const beforeStillFiles = new Set(fs.existsSync(path.join(OUT, "studio")) ? fs.readdirSync(path.join(OUT, "studio")).filter((f) => f.startsWith("still-") && f.endsWith(".png")) : []);
+  await page.locator("#renderStill").click();
+  let stillState = "none";
+  try {
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-testid="render-status"]');
+      return !!el && ["done", "error"].includes(el.getAttribute("data-state") ?? "");
+    }, { timeout: 180000 });
+    stillState = await page.locator('[data-testid="render-status"]').getAttribute("data-state");
+  } catch {
+    stillState = "timeout";
+  }
+  await page.waitForTimeout(500);
+  const afterStillFiles = fs.existsSync(path.join(OUT, "studio")) ? fs.readdirSync(path.join(OUT, "studio")).filter((f) => f.startsWith("still-") && f.endsWith(".png")) : [];
+  const newStill = afterStillFiles.find((f) => !beforeStillFiles.has(f));
+  let narrationStill = null;
+  if (newStill) {
+    const abs = path.join(OUT, "studio", newStill);
+    const buf = fs.readFileSync(abs);
+    const png = PNG.sync.read(buf);
+    narrationStill = { path: abs, bytes: buf.length, width: png.width, height: png.height, sha256: sha256(buf) };
+    result.artifacts.narrationStill = narrationStill;
+  }
+  const narrationOk =
+    startAfterAdd === 9.8 && endAfterAdd > startAfterAdd &&
+    narrAtAdd.rows === 1 && narrAtAdd.bars === 1 && narrAtAdd.playerText && narrAtAdd.activeRows === 1 && narrAtAdd.activeBars === 1 &&
+    endAfterDrag > endAfterAdd + 0.5 &&
+    /0300/.test(narrAfterSeek.frame ?? "") && narrAfterSeek.activeRows === 1 && narrAfterSeek.activeBars === 1 && narrAfterSeek.playerText && narrAfterSeek.overlayText.includes(narrationText) &&
+    narrationExport?.narration?.cues?.length === 1 && narrationExport.narration.cues[0].text === narrationText && narrationExport.narration.cues[0].startSec === startAfterAdd && Math.abs(narrationExport.narration.cues[0].endSec - endAfterDrag) < 0.011 &&
+    stillState === "done" && !!narrationStill && narrationStill.width === 1920 && narrationStill.height === 1080 && narrationStill.bytes > 100_000;
+  result.measurements.narration = { startAfterAdd, endAfterAdd, endAfterDrag, narrAtAdd, narrAfterSeek, exportedCues: narrationExport?.narration?.cues?.length ?? null, stillState, narrationStill, shot: result.artifacts.narrationShot };
+  record("narration.editorAndStill", narrationOk, `cue ${startAfterAdd}–${endAfterDrag}s; preview text=${narrAfterSeek.playerText} active=${narrAfterSeek.activeRows}/${narrAfterSeek.activeBars}; export cues=${narrationExport?.narration?.cues?.length}; still=${stillState} ${narrationStill?.width}x${narrationStill?.height} ${narrationStill?.bytes}B`);
+
   const trackIdsBefore = await page.locator(".track-row").evaluateAll((els) => els.map((e) => e.getAttribute("data-track-id")));
   await page.locator("#midiInput").setInputFiles(DEMO_MIDI);
   let uploadStatus = "";
@@ -394,7 +515,7 @@ try {
     const text = fs.readFileSync(EXPORTED, "utf8");
     exported = JSON.parse(text);
     result.artifacts.exportedSpec = { path: EXPORTED, bytes: Buffer.byteLength(text), suggestedName: download.suggestedFilename(), keys: Object.keys(exported).slice(0, 12) };
-    const exportOk = exported.schemaVersion === "0.1" && typeof exported.project?.title === "string" && Array.isArray(exported.blocks?.order) && exported.theme?.colors && exported.layout?.width === 1920 && exported.rules?.playheadX === 380 && exported.blocks?.order?.length === 7;
+    const exportOk = exported.schemaVersion === "0.1" && typeof exported.project?.title === "string" && Array.isArray(exported.blocks?.order) && exported.theme?.colors && exported.layout?.width === 1920 && exported.rules?.playheadX === 380 && exported.blocks?.order?.length === 8 && exported.blocks?.order?.includes("narration") && exported.narration?.cues?.length === 1 && exported.narration.cues[0].text === narrationText;
     record("export.specJson", exportOk, `${download.suggestedFilename()} ${Buffer.byteLength(text)} bytes`);
   } catch (e) {
     record("export.specJson", false, e.message);
@@ -403,6 +524,7 @@ try {
   // ---- 9. render cover from the Studio UI (real Remotion → PNG) --------------------
   const beforeCoverFiles = new Set(fs.existsSync(path.join(OUT, "studio")) ? fs.readdirSync(path.join(OUT, "studio")).filter((f) => f.startsWith("cover-") && f.endsWith(".png")) : []);
   await page.locator("#renderCover").click();
+  await page.waitForTimeout(450);
   let renderState = "none";
   try {
     await page.waitForFunction(() => {
@@ -429,11 +551,51 @@ try {
   result.measurements.renderCover = { state: renderState, text: renderText, links, newCover: cover };
   record("render.coverFromUi", renderState === "done" && !!cover && cover.width === 1920 && cover.height === 1080 && cover.bytes > 100_000, renderState === "done" && cover ? `${cover.bytes} bytes ${cover.width}x${cover.height} · ${renderText.slice(0, 120)}` : renderText || renderState);
 
-  // ---- 10. MP4 button is wired (not clicked by default: slow; see README). ----------
-  const videoBtn = page.locator("#renderVideo");
-  const videoBtnInfo = { present: (await videoBtn.count()) === 1, enabled: await videoBtn.isEnabled(), text: (await videoBtn.innerText()).trim() };
-  result.measurements.videoButton = videoBtnInfo;
-  record("render.videoButtonWired", videoBtnInfo.present && videoBtnInfo.enabled, `button "${videoBtnInfo.text}" enabled; MP4 e2e is not part of this fast smoke (see README)`);
+  // ---- 10. delivery profiles: preview is the default action; 4K needs confirm + sends final ----
+  const previewInfo = { present: (await page.locator("#renderPreview").count()) === 1, enabled: await page.locator("#renderPreview").isEnabled(), text: (await page.locator("#renderPreview").innerText()).trim() };
+  const videoBtnInfo = { present: (await page.locator("#renderVideo").count()) === 1, enabled: await page.locator("#renderVideo").isEnabled(), text: (await page.locator("#renderVideo").innerText()).trim() };
+  const profileText = (await page.locator("#profileTarget").innerText()).replace(/\s+/g, " ");
+  result.measurements.profileControls = { preview: previewInfo, final: videoBtnInfo, target: profileText };
+  record(
+    "profile.controls",
+    previewInfo.present && previewInfo.enabled && /预览 1080/.test(previewInfo.text) && videoBtnInfo.present && videoBtnInfo.enabled && /成片 4K/.test(videoBtnInfo.text) &&
+      /1920×1080/.test(profileText) && /3840×2160/.test(profileText) && /48 Mbps/.test(profileText) && /CRF 28/.test(profileText),
+    `buttons="${previewInfo.text}" | "${videoBtnInfo.text}"; target="${profileText}"`,
+  );
+  const renderBodies = [];
+  await page.route("**/api/render", async (route) => {
+    if (route.request().method() === "POST") {
+      try { renderBodies.push(route.request().postDataJSON()); } catch { /* ignore */ }
+    }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, code: "OK", artifacts: [], metrics: { profile: "mock" }, warnings: [], logs: ["ui-smoke mock render"], message: "" }) });
+  });
+  let confirmMessage = "";
+  page.once("dialog", async (d) => { confirmMessage = d.message(); await d.dismiss(); });
+  await page.locator("#renderVideo").click();
+  await page.waitForTimeout(450);
+  const cancelledNoRequest = renderBodies.length === 0;
+  page.once("dialog", async (d) => { await d.accept(); });
+  await page.locator("#renderVideo").click();
+  await page.waitForFunction(() => document.querySelector("#renderVideo")?.textContent?.includes("渲染中") === false, null, { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(650);
+  const finalBody = renderBodies[0] ?? null;
+  await page.locator("#renderPreview").click();
+  await page.waitForTimeout(650);
+  const previewBody = renderBodies[1] ?? null;
+  await page.unroute("**/api/render");
+  const gateOk =
+    /确认渲染 4K/.test(confirmMessage) && /验收/.test(confirmMessage) && cancelledNoRequest &&
+    finalBody?.kind === "video" && finalBody?.profile === "final" && previewBody?.kind === "video" && previewBody?.profile === "preview";
+  result.measurements.profileGate = { confirmMessage, cancelledNoRequest, requestProfiles: renderBodies.map((b) => ({ kind: b?.kind, profile: b?.profile })) };
+  record("profile.gateAndRequest", gateOk, `confirm wrote=${/确认渲染 4K/.test(confirmMessage)}; cancel→no request=${cancelledNoRequest}; requests=${renderBodies.map((b) => `${b?.kind}:${b?.profile}`).join(",")}`);
+
+  // ---- 11. skills shipped with the kit (loadable by a host agent) --------------------
+  const skillFiles = ["skills/README.md", "skills/midi-breakdown/SKILL.md", "skills/spec-design/SKILL.md", "skills/qa-checklist/SKILL.md", "skills/narration-editor/SKILL.md"];
+  const skillInfo = skillFiles.map((f) => { const p = path.join(ROOT, f); const t = fs.existsSync(p) ? fs.readFileSync(p, "utf8") : ""; return { file: f, exists: t.length > 0, body: t }; });
+  const fm = (t) => /^---\r?\n[\s\S]*?name:\s*\S+[\s\S]*?description:\s*\S+[\s\S]*?\r?\n---/.test(t);
+  const skillsOk = skillInfo.every((s) => s.exists) && skillInfo.slice(1).every((s) => fm(s.body) && s.body.length > 500) && /4K|4k/.test(skillInfo[1].body) && /preview/.test(skillInfo[1].body) && /narration/.test(skillInfo[1].body) && /global seconds/i.test(skillInfo[4].body) && /never invent/i.test(skillInfo[4].body);
+  result.measurements.skills = skillInfo.map((s) => ({ file: s.file, bytes: Buffer.byteLength(s.body), frontmatter: fm(s.body) }));
+  record("skills.present", skillsOk, `${skillInfo.length} files; frontmatter=${skillInfo.slice(1).filter((s) => fm(s.body)).length}/4; workflow skill mentions narration + preview + 4K gate; narration-editor covers global seconds + no-invention`);
 
   // ---- errors / finalize ------------------------------------------------------------
   result.measurements.pageErrors = pageErrors;

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Build the two release archives for midi-breakdown-kit v0.1.0.
+ * Build the two release archives for midi-breakdown-kit v0.2.0.
  *
- *   1) midi-breakdown-kit-v0.1.0.zip
+ *   1) midi-breakdown-kit-v0.2.0.zip
  *        Source pack: every tracked / non-ignored repo file (source, studio/,
  *        schemas, docs with the Studio screenshot, demo assets, scripts, CI…).
  *        No dist, node_modules, out, REPORT.md, .git or 4K media.
  *
- *   2) midi-breakdown-kit-v0.1.0-studio-win64.zip
+ *   2) midi-breakdown-kit-v0.2.0-studio-win64.zip
  *        Windows Spec Studio pack: the same source + prebuilt dist/ (server,
  *        CLI, MCP, engine, built Studio web app) + 点我启动.bat / start.bat /
  *        点我先看.txt / START-HERE.txt.
@@ -60,7 +60,7 @@ function git(args) {
 if (!fs.existsSync(path.join(ROOT, "dist", "ui", "server.js")) || !fs.existsSync(path.join(ROOT, "dist", "studio", "index.html"))) {
   fail("prebuilt dist is missing; run `npm run studio:build` first");
 }
-for (const req of ["点我启动.bat", "start.bat", "点我先看.txt", "START-HERE.txt", "prompts/first-run.txt", "prompts/no-node.txt", "prompts/install-failed.txt", "prompts/no-dist.txt", "prompts/server-failed.txt", "docs/ui-spec-studio.png", "docs/AI_USAGE.md", "README.zh-CN.md", "schemas/spec.schema.json"]) {
+for (const req of ["点我启动.bat", "start.bat", "点我先看.txt", "START-HERE.txt", "prompts/first-run.txt", "prompts/no-node.txt", "prompts/install-failed.txt", "prompts/no-dist.txt", "prompts/server-failed.txt", "docs/ui-spec-studio.png", "docs/ui-spec-studio-swiss.png", "docs/ui-spec-studio-agent.png", "docs/ui-narration-editor.png", "docs/ui-narration-still.png", "docs/AI_USAGE.md", "README.zh-CN.md", "schemas/spec.schema.json", "studio/README.md", "studio/src/tokens.css", "studio/src/brand.ts", "skills/README.md", "skills/midi-breakdown/SKILL.md", "skills/spec-design/SKILL.md", "skills/qa-checklist/SKILL.md", "skills/narration-editor/SKILL.md"]) {
   if (!fs.existsSync(path.join(ROOT, req))) fail(`missing required file: ${req}`);
 }
 

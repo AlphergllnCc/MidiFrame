@@ -9,17 +9,19 @@
 > 本项目的主接口是给 AI Agent 用的：**MCP 工具 + JSON Schema + TypeScript API + 纯机器交互 CLI**，不提供写死的模板网站。另带一个**本地、单用户**的 **Spec Studio** 工作台，让人（或操作浏览器的 AI）用同一份 spec 实时预览并渲染；它只是同一引擎上的规格编辑器，不是在线模板站。
 > 配色、字体、文案、封面图、布局、动效、渲染参数以及区块顺序全部由数据驱动。渲染器只提供默认值，不强加审美——所有内置视觉数值都是可替换的 `theme` / `layout` / `blocks.*.props` / `style` token。
 
-[30 秒快速上手](#30-秒快速上手) · [MCP 配置](#mcp-server-配置) · [AI 调用指南](docs/AI_USAGE.md) · [Spec 规范文档](docs/SPEC.md) · [工具文档](docs/TOOLS.md)
+[30 秒快速上手](#30-秒快速上手) · [MCP 配置](#mcp-server-配置) · [AI 调用指南](docs/AI_USAGE.md) · [Agent Skills](skills/README.md) · [Spec 规范文档](docs/SPEC.md) · [工具文档](docs/TOOLS.md)
 
-> **Windows 便携包（`midi-breakdown-kit-v0.1.0-studio-win64.zip`）**：解压 zip **不会**自动运行任何程序；解压后请双击根目录的 **`点我启动.bat`**（兼容名 `start.bat`，两者逻辑相同）。首次需要 Node.js ≥ 20 并联网（自动安装依赖；首次渲染下载 Chrome Headless Shell）。启动后自动打开 `http://127.0.0.1:4399/`。同目录的 `点我先看.txt` 是一句话说明；如果缺 Node 或启动失败，黑色窗口会停住显示原因。
+> **Windows 便携包（`midi-breakdown-kit-v0.2.0-studio-win64.zip`）**：解压 zip **不会**自动运行任何程序；解压后请双击根目录的 **`点我启动.bat`**（兼容名 `start.bat`，两者逻辑相同）。首次需要 Node.js ≥ 20 并联网（自动安装依赖；首次渲染下载 Chrome Headless Shell）。启动后自动打开 `http://127.0.0.1:4399/`。同目录的 `点我先看.txt` 是一句话说明；如果缺 Node 或启动失败，黑色窗口会停住显示原因。
 
 ## 给 Agent 用（30 秒）
 
-- **宿主 Agent 接入（推荐）**：把 [MCP 配置](#mcp-server-配置) 粘进 `mcpServers`（stdio，`node dist/mcp/server.js`）；或直接在 Studio 点顶栏 **「给 Agent 用 · AI 接入」**，一键复制 MCP 配置、CLI 命令与 Prompt。
-- **把任务交给 Agent**：复制 [给 Agent 的 Prompt](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent) → `describe_capabilities` / `get_schema(spec)` → `parse_midi` → `validate_spec` / `resolve_spec` → `render_cover` → `render_still` → `render_video`。只改 spec，不改组件；缺省数据不编造；交付 artifacts + metrics + warnings。完整步骤见 [AI 调用指南](docs/AI_USAGE.md)。
+- **宿主 Agent 接入（推荐）**：把 [MCP 配置](#mcp-server-配置) 粘进 `mcpServers`（stdio，`node dist/mcp/server.js`，需 Node ≥ 20 且先 `npm install`）；或直接在 Studio 点顶栏 **「给 Agent 用 · AI 接入」**，一键复制 MCP 配置、CLI 命令与 Prompt。
+- **把任务交给 Agent**：复制 [给 Agent 的 Prompt](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent)，或把 [Agent Skills](skills/README.md)（`midi-breakdown`、`spec-design`、`qa-checklist`、`narration-editor`）装进宿主的 skill 目录。只改 spec，不改组件；缺省数据不编造；交付 artifacts + metrics + warnings。
+- **硬门禁（先预览，后 4K）**：`describe_capabilities → get_schema(spec) → parse_midi → validate_spec/resolve_spec → render_cover（可选）→ render_still 1080 → inspect_frame → 用户确认静帧 → render_video profile=preview（1080 低码率）→ inspect_frame / 抽帧 → 用户验收预览并明确点头 → 只有这时才 render_video profile=final（3840×2160 高码率）→ 交付 artifacts + metrics + warnings`。**没有确认静帧 / 预览之前绝不渲 4K，也绝不静默降分辨率或降码率。** 详见下文「交付档位：preview 1080 与 final 4K（硬门禁）」与 [skills/midi-breakdown/SKILL.md](skills/midi-breakdown/SKILL.md)。
 - **不接 MCP 也能跑**：`node dist/cli/index.js describe_capabilities`（stdout 只有一行 JSON），或 TypeScript API `dist/api.js`；接入后 3 步自检见 [AI_USAGE.md](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent)。
+- **解说词在 Studio 里写完再交给 Agent**：用户在 Studio 的 **「解说词」** 标签页对着成片时间轴写 cue → 导出 Spec JSON（`spec.narration.cues`，**全局秒**）→ Agent 校验/解析同一份 spec，在某个 cue 内的帧 `render_still` 确认文字出现 → `render_video profile="preview"` → 验收后才 `profile="final"`。**严禁编造或改写用户解说词。** 见 [skills/narration-editor/SKILL.md](skills/narration-editor/SKILL.md) 与 [docs/SPEC.md#narration](docs/SPEC.md#narration)。
 
-面板截图：[docs/ui-spec-studio-agent.png](docs/ui-spec-studio-agent.png)（MCP 配置、CLI 命令、Prompt 与 3 步自检都在里面，可一键复制）。
+面板截图：[docs/ui-spec-studio-agent.png](docs/ui-spec-studio-agent.png)（MCP 配置、CLI 命令、Prompt、硬门禁工作流与 3 步自检都在里面，可一键复制）。
 
 ---
 
@@ -32,9 +34,10 @@
 | **TypeScript API** | 导出 `dispatchTool`、`resolveSpec`、`parseMidi`、渲染函数、`registerBlock` 及完整类型定义（`dist/api.d.ts`）。 |
 | **CLI（机器通信）** | 仅用于自动化调用：**stdout 永远只输出一行 JSON**，日志与报错走 stderr，退出码为 `0`/`1`。 |
 | **渲染引擎** | 基于 **Remotion 4**（`bundle` → `selectComposition` → `renderStill` / `renderMedia`），可选 `ffmpeg` 混流音频、`ffprobe` 读取媒体信息。 |
-| **内置区块（Blocks）** | `cover`、`header`、`midiRoll`、`lyrics`、`footer`、`endCard`、`overlay`；支持 `registerBlock(name, component)` 扩展自定义区块。 |
+| **内置区块（Blocks）** | `cover`、`header`、`midiRoll`、`lyrics`、`footer`、`endCard`、`overlay`、`narration`；支持 `registerBlock(name, component)` 扩展自定义区块。 |
 | **自带 Demo** | 包含 8 小节原创合成的 CC BY 4.0 MIDI、默认深绿配色方案，以及一套完全不同的暖纸衬线配色方案，不含任何第三方歌曲、音频、图片或歌词。 |
-| **Spec Studio** | 本地单用户工作台（`npm run studio`）：拖入 MIDI → `@remotion/player` 实时预览 → schema 驱动表单编辑主题、布局/规则与区块 props → 导出 spec → 渲染封面/静帧/MP4。截图：[docs/ui-spec-studio.png](docs/ui-spec-studio.png)。 |
+| **Spec Studio** | 本地单用户工作台（`npm run studio`），现为 W3 瑞士野场视觉：拖入 MIDI → `@remotion/player` 实时预览 → schema 驱动表单编辑主题、布局/规则与区块 props → **解说词编辑器（成片时间轴）** → 导出 spec → Agent 交接面板 → 渲染封面/静帧、预览 1080 与带确认门禁的 4K。截图：[docs/ui-spec-studio-swiss.png](docs/ui-spec-studio-swiss.png)、[解说词编辑器](docs/ui-narration-editor.png)、[Agent 面板](docs/ui-spec-studio-agent.png)。 |
+| **Agent Skills** | `skills/` 提供带 YAML frontmatter 的宿主 Agent 技能：`midi-breakdown`（工作流、预览→4K 门禁、交付）、`spec-design`（配色/版式/区块/规则）、`qa-checklist`（静帧/预览/4K 验收清单）、`narration-editor`（用户解说词 cue、全局时间基准、禁止编造）。把 `skills/` 放进宿主的 skill 目录，或把某个 `SKILL.md` 贴进 system prompt；见 [skills/README.md](skills/README.md)。 |
 
 ---
 
@@ -44,7 +47,7 @@
 2. 调用 `get_schema name="spec"`：获取必须遵守的配置 Schema；调用具体工具前可先查 `get_schema name="input", tool="<tool>"`。
 3. 调用 `parse_midi`：将 MIDI 解析为标准化的 `SongData`（`tracks`、`notes`、`bars`、`sections`、`lyrics`）。**不会虚构段落**，段落仅来源于 MIDI marker 或 `meta.json`。
 4. 调用 `validate_spec` / `resolve_spec`：修复校验报错，查看与默认值深度合并后的最终生效配置。
-5. 依次执行渲染与检查：`render_cover` → `render_still` → `inspect_frame` → `render_video` → `inspect_frame`。
+5. 依次执行渲染与检查：`render_cover`（可选）→ `render_still`（1080）→ `inspect_frame` → **用户确认静帧** → `render_video`（`output.profile: "preview"`，1080 低码率）→ `inspect_frame` → **用户验收预览并明确点头** → `render_video`（`output.profile: "final"`，3840×2160、高码率）→ `inspect_frame`。不得未确认就渲 4K，不得静默降级。
 6. **如需调整视觉风格，只改 JSON Spec**（`theme`、`layout`、`blocks.order`、`blocks.<id>.{enabled,props,style}`、`project.copy`、`rules`、`motion`、`output`），无需修改任何组件代码。
 
 所有工具调用（无论成功或失败）都返回统一信封格式：
@@ -99,24 +102,27 @@
 
 ## Spec Studio（本地工作台）
 
-![MidiFrame Spec Studio 三栏工作台](docs/ui-spec-studio.png)
+![MidiFrame Spec Studio W3 三栏工作台](docs/ui-spec-studio-swiss.png)
 
 Spec Studio 是跑在本机 `127.0.0.1` 上的**单用户**工作台（不上云、无账号、无遥测）。它复用与 MCP / CLI / API 相同的 spec、Remotion 合成和工具层——预览看到什么，正式渲染就是什么。
 
 - **左栏 · 素材**：拖入 `.mid`（必需）、可选音频与可选 `meta.json`；切换三套预设（深绿 Deep Green、暖纸 Warm Paper、瑞士网格 Swiss Grid）；逐轨开关显示。
 - **中栏 · 实时画布**：真实的 `@remotion/player` 预览渲染合成；支持播放/暂停、拖动时间轴、读取帧号/时间、在正片与封面间切换。改主题色或 `rules.playheadX` 等立即生效，无需重启服务。
-- **右栏 · 参数面板**：schema 驱动表单，编辑**主题**（颜色、字体）、**布局与规则**、**区块**（`enabled`、props）；另有 JSON 模式编辑整份 spec（动效、输出、自定义 token）。顶部可校验 spec、导出当前 spec JSON，或复制给 AI / MCP 配置的交接提示。
-- **动作**：校验、渲染封面 PNG、渲染静帧 PNG、渲染 MP4（服务端串行执行）。`out/ui-spec-studio.png` 是冒烟测试拍下的真实截图，`out/ui-smoke.json` 是机器可读报告。
+- **右栏 · 参数面板**：schema 驱动表单，编辑**主题**（颜色、字体）、**布局与规则**、**区块**（`enabled`、props）与独立的 **解说词** 标签页；另有 JSON 模式编辑整份 spec（动效、输出、自定义 token）。顶部可校验 spec、导出当前 spec JSON，或复制给 AI / MCP 配置的交接提示。
+- **解说词编辑器**：右栏第四个标签页，直接对着成片时间轴（封面 / 内容 / 片尾，显示全局时间 + 内容时间 + 当前小节）编辑 `spec.narration.cues`。「+ 添加解说词」从当前播放头开始；可改文本、拖动整条、拖左右把手改起止、点击跳转、`-1f / +1f` 或对齐到 0.1 秒、删除；重叠会提示。播放时当前 cue 高亮并实时显示在预览里；「导出解说词 JSON」只导出 cue，「导入解说词」支持 cue JSON 或整份 spec，主「导出 Spec JSON」始终包含 `narration`。截图：[docs/ui-narration-editor.png](docs/ui-narration-editor.png)。该 block 默认启用，无 cue 覆盖时画面与未加解说词完全一致。字段/校验与 AI 闭环见 [docs/SPEC.md#narration](docs/SPEC.md#narration) 与 [skills/narration-editor/SKILL.md](skills/narration-editor/SKILL.md)。
+- **改成你自己的（W3 设计系统）**：所有 W3 颜色、字体栈、间距 token 都在 [`studio/src/tokens.css`](studio/src/tokens.css)——改 `--field`、`--paper`、`--deep`、`--amber` 即可整套换肤。logo 路径、产品名、kicker、标语与快捷键在 [`studio/src/brand.ts`](studio/src/brand.ts)（Alpherg logo：`studio/public/assets/alpherg-logo-{white,dark}.svg`）。三套 preset 就是 `examples/demo/*.spec.json`，复制一份即可加自己的。结构上已拆出 [`NarrationPanel.tsx`](studio/src/NarrationPanel.tsx) 与 schema 表单 [`schema-form.tsx`](studio/src/schema-form.tsx)，token 表与外壳 [`App.tsx`](studio/src/App.tsx)；地图与「改 X 去哪」见 [studio/README.md](studio/README.md)。
+- **Agent 交接**：顶栏显眼的 **「给 Agent 用 · AI 接入」** 按钮（以及左栏提示）打开交接面板：真实 MCP 配置 + 复制按钮、最短 CLI/API 命令、可直接粘贴给 Agent 的 Prompt、预览→4K 硬门禁工作流、3 步自检命令。截图：[docs/ui-spec-studio-agent.png](docs/ui-spec-studio-agent.png)。
+- **动作**：校验、渲染封面 PNG、渲染静帧 PNG、**预览 1080**（默认；`profile: "preview"`，CRF 28）、**渲成片 4K**（`profile: "final"`，48 Mbps hard-CBR）——服务端串行执行。4K 按钮带确认提示，只应在预览验收通过后再点。`docs/ui-spec-studio.png` 是冒烟测试拍下的真实截图，`out/ui-smoke.json` 是机器可读报告。
 
 ```bash
 npm run studio        # npm install → 构建 server + studio → 打开 http://127.0.0.1:4173/
 npm run studio:build  # 只构建 dist/ui/server.js + dist/studio/
-npm run ui:smoke      # Playwright 冒烟：三栏、拖动/播放、主题色与 playheadX 实时像素差、预设切换、MIDI 上传、spec 导出、真实封面渲染
+npm run ui:smoke      # Playwright 冒烟（24 项）：三栏、拖动/播放、实时编辑、Agent 面板 + 工作流、解说词编辑 + 带 cue 的真实静帧、4K 确认门禁（mock 请求）、skills 文件、真实封面渲染
 ```
 
-`MIDI_STUDIO_PORT=4317` 可换端口；`MIDI_STUDIO_NO_OPEN=1` 阻止自动开浏览器。UI 冒烟需要 Remotion 首次渲染下载的 Chrome Headless Shell（或 `CHROME_PATH`）。**诚实范围：** MVP 表单覆盖主题、布局/规则与区块 props；动效、输出与任意自定义 token 用 JSON 标签页编辑。上传 MIDI 会替换当前会话的预览歌曲；音频封装仍是渲染期选项，预览不播放音频。快速冒烟会真的点击**渲染封面**（Remotion → PNG）并检查 MP4 按钮已接通；MP4 本体由 `npm run demo` 实测（674 帧、22.47 秒），不在约 20 秒的 UI 冒烟里重复点。
+`MIDI_STUDIO_PORT=4173` 可换端口（`npm run studio` 默认 4173；`npm run pack` 的 Windows 启动器用 4399，被占用则顺延）；`MIDI_STUDIO_NO_OPEN=1` 阻止自动开浏览器。UI 冒烟需要 Remotion 首次渲染下载的 Chrome Headless Shell（或 `CHROME_PATH`）。**诚实范围：** 表单覆盖主题、布局/规则与区块 props；动效、输出与任意自定义 token 用 JSON 标签页编辑。上传 MIDI 会替换当前会话的预览歌曲；音频封装仍是渲染期选项，预览不播放音频。快速冒烟会真的点击**渲染静帧**（带解说词 cue 可见）与**渲染封面**（Remotion → PNG）；视频按钮则在冒烟里拦截 `/api/render`，断言确认门禁与请求里准确的 `profile`（确认后才 `final`，否则 `preview`）——不在冒烟里渲染成片。成片渲染由 `npm run demo` 实测（674 帧、22.47 秒、1080 预览）；4K 档位见下方实测样本。
 
-**从 Windows 便携包（`midi-breakdown-kit-v0.1.0-studio-win64.zip`）启动：** 先装 Node.js ≥ 20，解压到可写目录（解压本身不会运行任何东西），双击根目录的 **`点我启动.bat`**（或兼容名 `start.bat`，内容相同）。首次启动会执行 `npm install --omit=dev --no-audit --no-fund`（只装运行时依赖，需要联网），随后启动预构建的 Studio，自动打开默认浏览器并访问 `http://127.0.0.1:4399/`（若端口被占用会自动顺延，以窗口打印的 URL 为准）。缺 Node/npm 时窗口会明确提示安装 Node ≥ 20 并 `pause`；安装依赖或服务异常时窗口也会停住保留报错。`点我先看.txt` 是一句话说明，`START-HERE.txt` 是详细速览。包内带完整源码与预构建 `dist/`，但**不含 `node_modules`、Node 运行时、Chrome、ffmpeg**；要跑 `npm run demo`、`npm run verify`、`npm run ui:smoke` 或从源码构建，请先执行完整 `npm install`。
+**从 Windows 便携包（`midi-breakdown-kit-v0.2.0-studio-win64.zip`）启动：** 先装 Node.js ≥ 20，解压到可写目录（解压本身不会运行任何东西），双击根目录的 **`点我启动.bat`**（或兼容名 `start.bat`，内容相同）。首次启动会执行 `npm install --omit=dev --no-audit --no-fund`（只装运行时依赖，需要联网），随后启动预构建的 Studio，自动打开默认浏览器并访问 `http://127.0.0.1:4399/`（若端口被占用会自动顺延，以窗口打印的 URL 为准）。缺 Node/npm 时窗口会明确提示安装 Node ≥ 20 并 `pause`；安装依赖或服务异常时窗口也会停住保留报错。`点我先看.txt` 是一句话说明，`START-HERE.txt` 是详细速览。包内带完整源码与预构建 `dist/`，但**不含 `node_modules`、Node 运行时、Chrome、ffmpeg**；要跑 `npm run demo`、`npm run verify`、`npm run ui:smoke` 或从源码构建，请先执行完整 `npm install`。
 
 ## 30 秒快速上手
 
@@ -144,6 +150,39 @@ npm run ui:smoke           # Studio 浏览器冒烟（需要已缓存 Chrome Hea
 `npm run demo:alternate` 写出 `out/demo/alternate.png`、`out/demo/alternate-cover.png` 与 `out/demo/alternate-summary.json`。`npm run verify` 不重新渲染：它检查已构建的 demo、跑 CLI 与 MCP smoke、用 Ajv 验 schema、逐像素对比 PNG、扫描 `src/` 的禁用词与硬编码 hex 色值（只允许 `src/spec/defaults.ts` 出现默认色值），并扫描发布文本里的本机用户名 / 绝对路径，结果写入 `out/verify-report.json`。
 
 首次渲染会下载 Remotion 的 Chrome Headless Shell（缓存到 `node_modules/.remotion`），需要联网一次。渲染按设计串行：**不要对同一输出目录并行跑多个渲染**。Windows 上 Remotion / ffmpeg 的临时文件放在 `<cwd>/out/tmp/` 并自动清理，避免系统 temp 的权限问题；`out/` 全部不入库。
+
+## 交付档位：preview 1080 与 final 4K（硬门禁）
+
+`output.profile` 有两个值。顺序是硬门禁而非建议：Prompt、Studio 按钮和 [skills](skills/midi-breakdown/SKILL.md) 都写着同一条规则——**先预览；只有静帧与预览都验收通过，且用户明确点头后才渲 4K。**
+
+| | `preview`（默认） | `final` |
+| --- | --- | --- |
+| 用途 | 快速审片、静帧、低码率预览片 | 交付母版，仅在验收通过后 |
+| 分辨率 / fps | 1920×1080 @ 30 fps（按 layout） | **3840×2160 @ 30 fps**（2× layout，Remotion `scale: 2` 真 4K） |
+| 视频 | H.264，CRF 28，`yuv420p` | H.264 High，`yuv420p`，**hard-CBR**，目标 **48 Mbps**（默认） |
+| 实测 | 1080 静帧；`npm run demo` 674 帧预览（无声） | **43.2 Mbps**（30 帧 / 1 秒样本）；4K 静帧 3840×2160 |
+| 音频（可选） | `output.audio` + `includeAudio` 时 AAC 320k | 同上 |
+
+final 刻意严格：`layout` 必须是 1920×1080 @ 30 fps、`crf` 必须为 `null`；`resolution` / `fps` 可省略或写 3840×2160 / 30；`bitrate` 是目标码率，必须在 **40M–60M**（默认 48M）。本构建里 hard-CBR x264 实测约为目标的 90%，所以默认 48M 落在 43.2 Mbps；校验会拒绝低于 40M 的目标，`inspect_frame` 报告实测码率。**实测低于 32 Mbps 就是不合格，不叫 4K 成片。**
+
+```json
+"output": { "profile": "final", "resolution": null, "fps": null, "crf": null, "bitrate": null, "codec": "h264" }
+```
+
+```bash
+node dist/cli/index.js validate_spec --spec examples/demo/spec.json
+node dist/cli/index.js render_still --spec <final.spec.json> --song examples/demo/song.json --out out/final/still.png
+node dist/cli/index.js render_video --spec examples/demo/spec.json --song examples/demo/song.json --out out/review/preview.mp4     # preview（1080，CRF 28）
+node dist/cli/index.js render_video --spec <final.spec.json> --song examples/demo/song.json --out out/final/film.mp4              # final（4K，48M hard-CBR）
+node dist/cli/index.js render_video --spec <final.spec.json> --song examples/demo/song.json --out out/final/qa.mp4 --frame-range '[300,329]'   # 短段 QA
+```
+
+**验收实测证据：**
+
+- final 静帧：`3840×2160`，2,084,696 字节；`inspect_frame` 报告真实 4K 尺寸。
+- final 视频，30 帧（1.0 秒，第 300–329 帧）：`3840×2160`、30 fps、H.264 High / `yuv420p`、**43.2 Mbps**、5,402,566 字节；`inspect_frame` 返回同一组指标。
+- preview（demo 全片）：`1920×1080`、30 fps、H.264、674 帧、22.47 秒、无声；默认 `npm run demo` 不会渲 4K。
+- 尚未跑：全长 4K 成片；带真实音频封装的 4K / 1080p 成片（音频路径已实现，但无声 demo 未覆盖）。
 
 ## MCP server 配置
 
@@ -219,7 +258,7 @@ registerBlock("myBadge", ({ blockProps, blockStyle, theme }) => (
   },
   "layout": { "width": 1920, "height": 1080, "fps": 30, "columns": { "left": 520, "right": 1240 } },
   "blocks": {
-    "order": ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay"],
+    "order": ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay", "narration"],
     "cover": {
       "enabled": true,
       "props": {
@@ -232,13 +271,14 @@ registerBlock("myBadge", ({ blockProps, blockStyle, theme }) => (
   },
   "rules": { "barsPerScreen": 3, "emptyTrackHideSec": 5, "playheadX": 380 },
   "motion": { "transitionSec": 0.25, "particles": { "enabled": true } },
-  "output": { "resolution": null, "fps": 30, "codec": "h264", "crf": 20, "audio": null, "stillAtSec": 9.8 }
+  "output": { "profile": "preview", "resolution": null, "fps": 30, "codec": "h264", "crf": null, "audio": null, "stillAtSec": 9.8 },
+  "narration": { "cues": [{ "startSec": 9.8, "endSec": 13.2, "text": "…" }] }
 }
 ```
 
 上面只是速览；权威定义是 `schemas/spec.schema.json`，完整字段解释见 [docs/SPEC.md](docs/SPEC.md)，`resolve_spec` 可以看到深合并后的最终结果。
 
-配置组一览：`project`（id / title / artist / album / copy）；`theme`（可任意扩展的 token map：`colors`、`fonts`、`textures`、`tracks` 以及自定义组）；`layout`（`width`、`height`、`fps`、`margin`、`safeArea`、`columns`、`rowHeight`、`gaps`、`page`、`cover`、`endCard`）；`blocks`（`order` + 每块 `enabled` / `props` / `style`）；`rules`（`emptyTrackHideSec`、`barsPerScreen`、`labelStrategy`、`noteNameMinGapPx`、`noteNameMinDurSec`、`playheadX` 等）；`motion`；`output`（`resolution`、`fps`、`codec`、`crf`、`bitrate`、`audio`、`includeAudio`、`stillAtSec`）；可选的 `audio` 与内嵌 `song`。
+配置组一览：`project`（id / title / artist / album / copy）；`theme`（可任意扩展的 token map：`colors`、`fonts`、`textures`、`tracks` 以及自定义组）；`layout`（`width`、`height`、`fps`、`margin`、`safeArea`、`columns`、`rowHeight`、`gaps`、`page`、`cover`、`endCard`）；`blocks`（`order` + 每块 `enabled` / `props` / `style`）；`rules`（`emptyTrackHideSec`、`barsPerScreen`、`labelStrategy`、`noteNameMinGapPx`、`noteNameMinDurSec`、`playheadX` 等）；`motion`；`output`（`profile` 预览/成片、`resolution`、`fps`、`codec`、`crf`、`bitrate`、`audio`、`includeAudio`、`stillAtSec`）；`narration.cues`（解说词，全局秒）；可选的 `audio` 与内嵌 `song`。
 
 可定制约定：
 
@@ -273,19 +313,27 @@ midi-breakdown-kit/
 │  ├─ mcp/         官方 SDK stdio server
 │  ├─ cli/         机器传输层
 │  ├─ ui/          本地 Spec Studio HTTP 服务（仅 127.0.0.1）
+│  ├─ engine/blocks/  内置区块，含 NarrationBlock（token 驱动的解说词叠层）
 │  ├─ test/        node:test 测试
 │  └─ api.ts       公共 TypeScript 接口
-├─ studio/         React + Vite + @remotion/player 的 Spec Studio 源码（schema 驱动表单）
+├─ studio/         React + Vite + @remotion/player 的 Spec Studio 源码（W3 视觉）
+│  ├─ src/tokens.css   全部 W3 颜色/字体/间距 token（换肤改这里）
+│  ├─ src/brand.ts     logo 路径、产品名、kicker、文档链接、快捷键
+│  ├─ src/NarrationPanel.tsx  解说词时间轴编辑器
+│  ├─ src/schema-form.tsx     schema 驱动字段
+│  ├─ src/App.tsx      外壳（顶栏 / 左栏 / 中栏 / 右栏切换）
+│  ├─ src/swiss.css    W3 布局与组件样式（只消费 token）
+│  └─ README.md        目录结构 + 改颜色/logo/文案/字段的说明
 ├─ schemas/        spec / tool-input / tool-output JSON Schema（draft 2020-12）
 ├─ examples/demo/  合成 MIDI、meta、song、三套 spec、原创 SVG 素材（CC BY 4.0）
 ├─ scripts/        generate-demo、demo、alternate、verify、mcp-smoke、ui-smoke、build-portable
-├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md · ui-spec-studio.png
+├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md · ui-spec-studio-swiss.png · ui-spec-studio-agent.png · ui-narration-editor.png · ui-narration-still.png
+├─ skills/         宿主 Agent 技能：midi-breakdown · spec-design · qa-checklist · narration-editor（+ README）
 ├─ 点我启动.bat    Windows 便携包一键启动（缺依赖时先 npm install，再起 Studio 并打开 4399）
 ├─ start.bat       ASCII 兼容别名（与 点我启动.bat 内容相同）
 ├─ 点我先看.txt     解压后先看这一句：双击哪个文件、需要什么、打开哪个 URL
 ├─ START-HERE.txt  Windows 便携包速览
 ├─ prompts/        控制台中文提示（UTF-8；纯 ASCII 的 点我启动.bat 用 type 输出，避免 cmd 中文乱码）
-├─ skill/          SKILL.md（可选 agent skill 说明）
 ├─ .github/workflows/ci.yml
 ├─ README.md / README.zh-CN.md
 └─ LICENSE（CC BY 4.0） / NOTICE.md
@@ -293,7 +341,8 @@ midi-breakdown-kit/
 
 ## 诚实范围
 
-- **没有模板画廊或托管服务。** 工具包的主要“用户”是 AI 或构建脚本；Spec Studio 是同一 spec 与引擎之上的可选本地单用户编辑器。MVP 表单覆盖主题、布局/规则与区块 props，动效、输出与自定义 token 用 JSON 标签页编辑。MP4 按钮接的是真实渲染管线，但快速 UI 冒烟不点它。
+- **没有模板画廊或托管服务。** 工具包的主要“用户”是 AI 或构建脚本；Spec Studio 是同一 spec 与引擎之上的可选本地单用户编辑器。表单覆盖主题、布局/规则与区块 props，动效、输出与自定义 token 用 JSON 标签页编辑。快速 UI 冒烟会真的点击**渲染封面**；视频按钮则用拦截的请求断言 4K 确认门禁与 `profile`，不在冒烟里渲染成片。
+- **4K 只做了短样本实测，不是全片。** final 3840×2160 用一张 4K 静帧与一段 30 帧（1.0 秒）的 4K 片段验证：43.2 Mbps、H.264 High、`yuv420p`；刻意没有跑 22.47 秒的全长 4K。1080 预览由 `npm run demo` 端到端实测（674 帧）。Studio 的 4K 按钮有确认门禁，门禁由 mock 请求断言覆盖。
 - **Demo 没有音频。** 视频默认无声。若 `output.audio`（或 `spec.audio` / `song.audio`）指向本地音频且 `includeAudio` 为 true，视频会用 ffmpeg 封装 AAC；这条路径没有被无声 demo 端到端验证，需要真实音频文件实测。
 - **歌词不会自动对齐。** `parse_midi` 不做语音识别或强制对齐；`lyrics` 只来自 `meta.json` 里的时间戳（没有就缺省）。段落只来自 MIDI marker 或 `meta.json`，不编造。
 - **没有新做动画风格。** 动效克制：封面到正片的交接、固定播放指针的滚动 MIDI roll、轻量翻页 / 高亮过渡、可选环境粒子。块是 DOM / CSS，没有 WebGL / 3D。

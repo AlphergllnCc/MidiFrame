@@ -2,6 +2,13 @@ import Ajv2020Import from "ajv/dist/2020.js";
 import { loadSchema } from "../schemas.js";
 import { errorMessage, KitError } from "../errors.js";
 import { SPEC_VERSION } from "../version.js";
+import {
+  FINAL_FPS,
+  FINAL_IDEAL_MAX_BPS,
+  FINAL_IDEAL_MIN_BPS,
+  finalScaleFor,
+  parseBitrateBps,
+} from "./profiles.js";
 
 export interface SpecIssue {
   path: string;
@@ -99,7 +106,7 @@ export function validateToolArgs(tool: string, args: unknown): SpecIssue[] {
   });
 }
 
-const BUILTIN_BLOCKS = ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay"];
+const BUILTIN_BLOCKS = ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay", "narration"];
 
 export function validateSpecObject(raw: unknown): SpecValidation {
   const issues: SpecIssue[] = [];
@@ -183,10 +190,169 @@ export function validateSpecObject(raw: unknown): SpecValidation {
   }
 
   const out = spec.output;
+  if (out && typeof out === "object") {
+    const l = spec.layout && typeof spec.layout === "object" ? spec.layout : {};
+    const lw = Number(l.width);
+    const lh = Number(l.height);
+    const lfps = Number(l.fps);
+    const hasDims = Number.isFinite(lw) && Number.isFinite(lh) && lw > 0 && lh > 0;
+    const profile = out.profile === "final" ? "final" : "preview";
+    const fmtRes = (r: any): { width: number; height: number } | null => {
+      if (typeof r === "string") {
+        const m = r.match(/^([0-9]+)x([0-9]+)$/);
+        return m ? { width: Number(m[1]), height: Number(m[2]) } : null;
+      }
+      if (r && typeof r === "object" && Number.isFinite(Number(r.width)) && Number.isFinite(Number(r.height))) {
+        return { width: Number(r.width), height: Number(r.height) };
+      }
+      return null;
+    };
+
+    if (profile === "final") {
+      if (Number.isFinite(lfps) && lfps !== FINAL_FPS) {
+        issues.push({
+          path: "/layout/fps",
+          message: `final profile renders 30 fps; layout.fps is ${l.fps}. Use a 30 fps layout or output.profile "preview".`,
+          keyword: "profile",
+          severity: "error",
+        });
+      }
+      const scale = hasDims ? finalScaleFor(lw, lh) : null;
+      if (scale == null) {
+        issues.push({
+          path: "/output/profile",
+          message: `final profile renders a true ${3840}×${2160} raster; layout ${lw}×${lh} is not a supported 16:9 canvas. Use 1920×1080 @ 30 fps (scale 2), or 1280×720 / 960×540.`,
+          keyword: "profile",
+          severity: "error",
+        });
+      } else {
+        const expW = lw * scale;
+        const expH = lh * scale;
+        if (out.resolution !== undefined && out.resolution !== null) {
+          const r = fmtRes(out.resolution);
+          if (!r || r.width !== expW || r.height !== expH) {
+            issues.push({
+              path: "/output/resolution",
+              message: `final profile outputs ${expW}×${expH}; output.resolution is ${JSON.stringify(out.resolution)}. Set resolution to null or "${expW}x${expH}" — the kit will not silently downgrade a 4K request.`,
+              keyword: "profile",
+              severity: "error",
+            });
+          }
+        }
+        if (out.fps !== undefined && out.fps !== null && Number(out.fps) !== FINAL_FPS) {
+          issues.push({
+            path: "/output/fps",
+            message: `final profile requires 30 fps; output.fps is ${out.fps}. Set fps to null or 30.`,
+            keyword: "profile",
+            severity: "error",
+          });
+        }
+      }
+      if (out.codec !== undefined && out.codec !== null && out.codec !== "h264") {
+        issues.push({
+          path: "/output/codec",
+          message: `final profile requires codec "h264" (H.264 High / yuv420p); got ${JSON.stringify(out.codec)}. Use output.profile "preview" for other codecs.`,
+          keyword: "profile",
+          severity: "error",
+        });
+      }
+      if (out.crf !== undefined && out.crf !== null) {
+        issues.push({
+          path: "/output/crf",
+          message: `final profile encodes by video bitrate (default 48M); output.crf must be null or omitted (got ${out.crf}). Use output.profile "preview" for CRF review encodes.`,
+          keyword: "profile",
+          severity: "error",
+        });
+      }
+      if (out.bitrate !== undefined && out.bitrate !== null) {
+        const bps = parseBitrateBps(out.bitrate);
+        if (bps == null) {
+          issues.push({ path: "/output/bitrate", message: `output.bitrate "${out.bitrate}" is not a usable bitrate; use e.g. "48M".`, keyword: "profile", severity: "error" });
+        } else if (bps < FINAL_IDEAL_MIN_BPS) {
+          issues.push({
+            path: "/output/bitrate",
+            message: `final profile target bitrate must be at least 40 Mbps; ${out.bitrate} is ${(bps / 1_000_000).toFixed(1)} Mbps. final uses hard-CBR and typically measures ~10% below target (40M -> ~36 Mbps, 48M -> ~43 Mbps), so the delivered stream must stay at or above 32 Mbps. Use "40M"–"60M" (default 48M), or profile "preview".`,
+            keyword: "profile",
+            severity: "error",
+          });
+        } else if (bps > FINAL_IDEAL_MAX_BPS) {
+          issues.push({
+            path: "/output/bitrate",
+            message: `${out.bitrate} is allowed for final but above the recommended 40–60 Mbps target band; the delivered stream must still be at least 32 Mbps.`,
+            keyword: "profile",
+            severity: "warning",
+          });
+        }
+      }
+    } else {
+      // preview: the logical layout canvas is rendered at scale 1. A mismatched
+      // explicit resolution is an error rather than a silent downgrade.
+      if (out.resolution !== undefined && out.resolution !== null && hasDims) {
+        const r = fmtRes(out.resolution);
+        if (r && (r.width !== lw || r.height !== lh)) {
+          issues.push({
+            path: "/output/resolution",
+            message: `preview renders the logical layout canvas ${lw}×${lh} at scale 1; output.resolution=${JSON.stringify(out.resolution)} would be a silent downscale or a fake upscale. For a true 3840×2160 delivery set output.profile "final" (layout 1920×1080), or set resolution to null.`,
+            keyword: "profile",
+            severity: "error",
+          });
+        }
+      }
+      if (out.fps !== undefined && out.fps !== null && Number.isFinite(lfps) && Number(out.fps) !== lfps) {
+        issues.push({
+          path: "/output/fps",
+          message: `preview uses layout.fps=${lfps}; output.fps=${out.fps} is informational. Change layout.fps to change the frame rate.`,
+          keyword: "profile",
+          severity: "warning",
+        });
+      }
+      if (out.bitrate !== undefined && out.bitrate !== null && parseBitrateBps(out.bitrate) == null) {
+        issues.push({ path: "/output/bitrate", message: `output.bitrate "${out.bitrate}" is not a usable bitrate; use e.g. "8M" or leave null for CRF.`, keyword: "profile", severity: "error" });
+      }
+    }
+  }
   if (out && typeof out === "object" && out.includeAudio !== false) {
     const hasAudio = out.audio || spec.audio || spec.song?.audio;
     if (!hasAudio) {
       issues.push({ path: "/output", message: "no audio configured (output.audio, spec.audio or song.audio); video will be silent", keyword: "audio", severity: "warning" });
+    }
+  }
+
+  // Narration cues: GLOBAL seconds, [startSec, endSec). Empty text / inverted ranges are errors;
+  // overlapping cues are allowed (first match wins in the overlay) but surfaced as warnings.
+  const narration = (spec as any).narration;
+  if (narration && typeof narration === "object" && Array.isArray(narration.cues)) {
+    const spans: Array<{ i: number; id: string; start: number; end: number }> = [];
+    narration.cues.forEach((cue: any, i: number) => {
+      if (!cue || typeof cue !== "object") return;
+      const at = `/narration/cues/${i}`;
+      if (typeof cue.text === "string" && cue.text.trim().length === 0) {
+        issues.push({ path: `${at}/text`, message: "narration cue text must not be empty or whitespace-only", keyword: "narration", severity: "error" });
+      }
+      const start = Number(cue.startSec);
+      const end = Number(cue.endSec);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) return; // JSON Schema reports the type error.
+      if (start < 0) {
+        issues.push({ path: `${at}/startSec`, message: "narration cue startSec must be >= 0 (GLOBAL seconds from the first frame)", keyword: "narration", severity: "error" });
+      }
+      if (end <= start) {
+        issues.push({ path: `${at}/endSec`, message: `narration cue endSec (${end}) must be greater than startSec (${start})`, keyword: "narration", severity: "error" });
+      }
+      spans.push({ i, id: String(cue.id ?? `#${i + 1}`), start, end });
+    });
+    const ordered = spans.filter((s) => Number.isFinite(s.start) && Number.isFinite(s.end) && s.end > s.start).sort((a, b) => a.start - b.start || a.end - b.end);
+    for (let k = 1; k < ordered.length; k++) {
+      const prev = ordered[k - 1];
+      const cur = ordered[k];
+      const overlap = Math.min(prev.end, cur.end) - Math.max(prev.start, cur.start);
+      if (overlap > 1e-6) {
+        issues.push({
+          path: `/narration/cues/${cur.i}`,
+          message: `narration cue ${cur.id} overlaps cue ${prev.id} by ${Math.round(overlap * 1000) / 1000}s; allowed, but the overlay shows the first matching cue only`,
+          keyword: "narration",
+          severity: "warning",
+        });
+      }
     }
   }
 
@@ -202,6 +368,8 @@ export function validateSpecObject(raw: unknown): SpecValidation {
       blocks: Array.isArray(blocks?.order) ? blocks.order : [],
       layout: spec.layout ? { width: spec.layout.width ?? null, height: spec.layout.height ?? null, fps: spec.layout.fps ?? null } : null,
       hasSong: Boolean(spec.song),
+      profile: out?.profile === "final" ? "final" : "preview",
+      narrationCues: Array.isArray(narration?.cues) ? narration.cues.length : 0,
     },
   };
 }

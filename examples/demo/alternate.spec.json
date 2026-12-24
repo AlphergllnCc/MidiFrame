@@ -101,7 +101,7 @@
     "endCard": { "titleSize": 96 }
   },
   "blocks": {
-    "order": ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay"],
+    "order": ["cover", "header", "midiRoll", "lyrics", "footer", "endCard", "overlay", "narration"],
     "cover": {
       "enabled": true,
       "props": {
@@ -220,10 +220,11 @@
     "particles": { "enabled": false, "count": 8, "opacity": 0.3, "seed": 3, "speed": 0.25, "sizeMin": 2, "sizeMax": 4 }
   },
   "output": {
+    "profile": "preview",
     "resolution": null,
     "fps": 30,
     "codec": "h264",
-    "crf": 20,
+    "crf": null,
     "bitrate": null,
     "audio": null,
     "includeAudio": true,

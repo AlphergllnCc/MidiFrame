@@ -113,6 +113,8 @@ code, .mono { font-family: var(--mono); }
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 5px 18px rgba(196, 234, 78, 0.12);
 }
 .btn.primary:hover:not(:disabled) { background: #ddff80; border-color: #ddff80; }
+.btn.final-btn { background: #1f2418; color: var(--accent); border-color: var(--accent); font-weight: 650; }
+.btn.final-btn:hover:not(:disabled) { background: #28301d; border-color: #e4ff8f; color: #eaff9e; }
 .btn.tiny { height: 26px; padding: 0 9px; font-size: 10.5px; }
 .btn.active { color: var(--accent); border-color: #3d4b2c; background: #1a2214; }
 .btn.agent-entry {
@@ -153,6 +155,17 @@ code, .mono { font-family: var(--mono); }
 .eyebrow { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.16em; color: var(--dim); margin-bottom: 3px; }
 h2 { margin: 0; font-size: 14.5px; font-weight: 650; letter-spacing: 0.01em; }
 .head-meta { font-size: 10px; color: var(--dim); font-weight: 400; margin-left: 6px; font-family: var(--mono); letter-spacing: 0; white-space: nowrap; }
+.profile-target {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: 12px;
+  padding: 2px 8px; border: 1px solid var(--line-soft); border-radius: 99px;
+  font-size: 9.5px; font-weight: 500; color: var(--muted); font-family: var(--mono);
+  letter-spacing: 0; white-space: nowrap; vertical-align: 1px;
+  background: rgba(8, 11, 9, 0.45);
+}
+.profile-target b { font-weight: 700; color: var(--text); }
+.profile-target b.ok { color: var(--accent); }
+.profile-target b.bad { color: #e07a6a; }
+.profile-target i { width: 1px; height: 9px; background: var(--line); margin: 0 3px; }
 .panel-tag {
   font-family: var(--mono); font-size: 8.5px; color: var(--muted);
   border: 1px solid var(--line); border-radius: 99px; padding: 3px 8px; white-space: nowrap;
@@ -520,6 +533,16 @@ details.sub > summary:hover { color: var(--text); }
 .modal.agent-modal { width: min(1120px, 96vw); max-height: 92vh; padding: 15px 20px 13px; }
 .agent-modal .modal-head { margin-bottom: 4px; }
 .agent-modal .modal-lead { margin-bottom: 9px; font-size: 11px; line-height: 1.55; }
+.agent-workflow { border: 1px solid #4a3a22; background: linear-gradient(180deg, #1b1710, #15130e); border-radius: 10px; padding: 6px 10px 7px; margin: 0 0 9px; }
+.agent-workflow-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.agent-workflow-head b { font-size: 10.5px; color: var(--accent); letter-spacing: 0.02em; }
+.agent-workflow-head span { font-size: 8.5px; color: var(--dim); }
+.agent-flow-steps { display: flex; flex-wrap: wrap; gap: 3px 4px; align-items: center; font-family: var(--mono); font-size: 8.3px; line-height: 1.5; color: var(--muted); }
+.agent-flow-steps span { padding: 1px 6px; border: 1px solid var(--line-soft); border-radius: 99px; background: rgba(8, 11, 9, 0.45); white-space: nowrap; }
+.agent-flow-steps span.gate { color: #ffcf8a; border-color: #5a4525; background: #221a0e; }
+.agent-flow-steps span.gate.final { color: var(--accent); border-color: #4e5c2f; background: #1a2213; }
+.agent-flow-rule { margin-top: 5px; font-size: 8.7px; line-height: 1.55; color: #cab790; }
+.agent-flow-rule b { color: #ffcf8a; margin-right: 4px; }
 .agent-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); gap: 10px; margin-bottom: 9px; align-items: stretch; }
 .agent-card { background: #0d1310; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px 10px; min-width: 0; }
 .agent-card-head { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 6px; }
@@ -542,7 +565,7 @@ details.sub > summary:hover { color: var(--text); }
 .agent-copy-hint code { color: var(--muted); font-family: var(--mono); font-size: 8px; }
 .agent-prompt-card { margin-bottom: 9px; }
 .agent-prompt-card .agent-card-head { margin-bottom: 4px; }
-.agent-modal textarea.agent-prompt { width: 100%; height: 158px; min-height: 0; resize: none; font-size: 9.1px; line-height: 1.5; background: #080b09; border-radius: 8px; padding: 7px 10px; }
+.agent-modal textarea.agent-prompt { width: 100%; height: 138px; min-height: 0; resize: none; font-size: 9.1px; line-height: 1.5; background: #080b09; border-radius: 8px; padding: 7px 10px; }
 .agent-modal .modal-row { margin-top: 6px; align-items: center; }
 .agent-modal .modal-row .btn { height: 26px; font-size: 10px; }
 .agent-selfcheck { border: 1px solid #32442a; background: linear-gradient(180deg, #131b13, #0f1510); border-radius: 10px; padding: 8px 11px 9px; margin-bottom: 8px; }

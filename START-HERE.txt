@@ -1,4 +1,4 @@
-MidiFrame / midi-breakdown-kit v0.1.0 - Windows Spec Studio pack
+MidiFrame / midi-breakdown-kit v0.2.0 - Windows Spec Studio pack
 ================================================================
 
 What this package is
@@ -32,8 +32,12 @@ Quick start (Windows 10/11 x64)
    - left: choose a preset (Deep Green / Warm Paper / Swiss Grid) or drag in
      a .mid (demo-music.mid is in examples\demo\), optional audio / meta.json;
    - centre: real Remotion Player preview; play/pause, drag the timeline;
-   - right: theme, layout & rules, block props; JSON tab for the full spec;
-   - top: export Spec JSON, render cover / still / MP4.
+   - right: theme, layout & rules, block props, and the 解说词 (Narration) tab:
+     add a cue at the playhead, type text, drag/resize the bar, export cues or
+     the Spec JSON; overlapping cues are flagged;
+   - top: "给 Agent 用 · AI 接入" (MCP config / CLI / prompt / workflow),
+     export Spec JSON, render still / cover, and 预览 1080 (default) vs
+     渲成片 4K (asks for confirmation; only after the preview is accepted).
 5. First render downloads Remotion's Chrome Headless Shell (network, cached
    under node_modules\.remotion) and can take 10-30 s; later renders reuse it.
 6. Keep the console window open while using Studio. Ctrl+C or closing it stops
@@ -43,20 +47,25 @@ Manual start (if you prefer a terminal):
   cd <this folder>
   npm install --omit=dev --no-audit --no-fund
   node dist\ui\server.js --port 4399 --open
-  (or: node dist\ui\server.js --port 4317   and open the printed URL)
+  (or: node dist\ui\server.js --port 4173   and open the printed URL)
   Test / headless: set MIDI_STUDIO_NO_OPEN=1 and MIDI_STUDIO_PORT=4400 before
   running 点我启动.bat; an existing service on 4399 is then left untouched.
 
 What was verified, and what was not
 -----------------------------------
-* Verified: studio three-column workbench; timeline seek/play; live accent
+* Verified: studio W3 three-column workbench; timeline seek/play; live accent
   colour and rules.playheadX changes; preset switch; demo MIDI upload -> 5
-  tracks; Spec JSON download; real render_cover from the UI (1920x1080 PNG);
-  ui-smoke.json (19 checks); the full demo render (674 frames, 22.47 s MP4);
-  npm test (19/19); npm run verify (9/9).
-* Not clicked in the fast UI smoke: the MP4 button in the Studio (it calls the
-  same render_video pipeline that npm run demo exercises end-to-end). Audio
-  muxing still needs a real audio file to verify.
+  tracks; Spec JSON download; agent handoff panel copy; narration editor
+  (add cue at playhead -> text in preview -> drag end -> export -> real still
+  with the cue on screen, 1920x1080 PNG); real render_cover from the UI;
+  ui-smoke.json (24 checks); the full demo preview render (674 frames,
+  22.47 s MP4, 1080p); npm test (19/19); npm run verify (9/9).
+* 4K: verified with a 4K still and a 30-frame 1 s final sample at 43.2 Mbps,
+  H.264 High / yuv420p (3840x2160); a full-length 4K film was NOT rendered.
+  UI video buttons are covered by intercepted requests asserting the
+  confirmation gate and the profile sent; they were not clicked for a real
+  film inside the smoke.
+* Audio muxing still needs a real audio file to verify.
 * This pack has no node_modules: 点我启动.bat / start.bat installs runtime deps on first run.
   For `npm run demo`, `npm run verify`, `npm run ui:smoke`, `npm run studio`
   or TypeScript/Vite builds from source, run a full `npm install` (adds
@@ -70,6 +79,9 @@ Interfaces for AI agents
 * TypeScript API: dist\api.js / dist\api.d.ts
 * Schemas: schemas\spec.schema.json, tool-input.schema.json, tool-output.schema.json
 * Docs: README.zh-CN.md, README.md, docs\AI_USAGE.md, docs\SPEC.md, docs\TOOLS.md
+* Skills for host agents: skills\ (midi-breakdown, spec-design, qa-checklist,
+  narration-editor) - copy the folder into your host's skill directory or paste
+  a SKILL.md into the system prompt. Start with skills\README.md.
 
 Assets / licence
 ----------------

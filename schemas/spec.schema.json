@@ -15,6 +15,7 @@
     "rules": { "$ref": "#/$defs/rules" },
     "motion": { "$ref": "#/$defs/motion" },
     "output": { "$ref": "#/$defs/output" },
+    "narration": { "$ref": "#/$defs/narration" },
     "audio": { "oneOf": [{ "type": "null" }, { "type": "string" }, { "$ref": "#/$defs/audioOut" }] },
     "song": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/song" }] }
   },
@@ -330,6 +331,51 @@
         "frame": { "type": "boolean" }
       }
     },
+    "narrationCue": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["startSec", "endSec", "text"],
+      "properties": {
+        "id": { "type": "string", "description": "Optional stable id used by the Studio editor and DOM data attributes." },
+        "startSec": { "type": "number", "minimum": 0, "description": "GLOBAL start time in seconds (0 = first frame, includes cover/intro offset)." },
+        "endSec": { "type": "number", "description": "GLOBAL end time in seconds (exclusive); must be greater than startSec." },
+        "text": { "type": "string", "minLength": 1, "description": "Narration text shown on screen. Whitespace-only text is rejected by validate_spec." },
+        "speaker": { "type": "string", "description": "Optional speaker / voice label. Never invented by the engine." }
+      }
+    },
+    "narration": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Narration cues for the built-in narration overlay. Times are GLOBAL seconds on the final film timeline. An empty list renders nothing.",
+      "properties": {
+        "cues": { "type": "array", "items": { "$ref": "#/$defs/narrationCue" } }
+      }
+    },
+    "narrationProps": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "position": { "enum": ["bottom", "top"] },
+        "maxWidthPct": { "type": "number", "minimum": 20, "maximum": 100 },
+        "bottomPct": { "type": "number", "minimum": 0, "maximum": 45 },
+        "topPct": { "type": "number", "minimum": 0, "maximum": 45 },
+        "align": { "enum": ["left", "center", "right"] },
+        "showSpeaker": { "type": "boolean" },
+        "fontSize": { "type": "number", "minimum": 12, "maximum": 120 },
+        "lineHeight": { "type": "number", "minimum": 1, "maximum": 2.4 },
+        "paddingX": { "type": "number", "minimum": 0, "maximum": 120 },
+        "paddingY": { "type": "number", "minimum": 0, "maximum": 80 },
+        "radius": { "type": "number", "minimum": 0, "maximum": 80 },
+        "gap": { "type": "number", "minimum": 0, "maximum": 80 },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "color": { "type": "string" },
+        "bg": { "type": "string" },
+        "border": { "type": "string" },
+        "accent": { "type": "string" },
+        "speakerColor": { "type": "string" },
+        "fontWeight": { "type": ["number", "string"] }
+      }
+    },
     "block": {
       "type": "object",
       "additionalProperties": true,
@@ -360,6 +406,9 @@
     "overlayBlock": {
       "allOf": [{ "$ref": "#/$defs/block" }, { "type": "object", "properties": { "props": { "$ref": "#/$defs/overlayProps" } } }]
     },
+    "narrationBlock": {
+      "allOf": [{ "$ref": "#/$defs/block" }, { "type": "object", "properties": { "props": { "$ref": "#/$defs/narrationProps" } } }]
+    },
     "blocks": {
       "type": "object",
       "required": ["order"],
@@ -372,10 +421,11 @@
         "lyrics": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/lyricsBlock" }] },
         "footer": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/footerBlock" }] },
         "endCard": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/endCardBlock" }] },
-        "overlay": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/overlayBlock" }] }
+        "overlay": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/overlayBlock" }] },
+        "narration": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/narrationBlock" }] }
       },
       "patternProperties": {
-        "^(?!order$|cover$|header$|midiRoll$|lyrics$|footer$|endCard$|overlay$)[A-Za-z][A-Za-z0-9_-]*$": {
+        "^(?!order$|cover$|header$|midiRoll$|lyrics$|footer$|endCard$|overlay$|narration$)[A-Za-z][A-Za-z0-9_-]*$": {
           "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/block" }]
         }
       }
@@ -436,18 +486,24 @@
       "type": "object",
       "additionalProperties": true,
       "properties": {
+        "profile": {
+          "enum": ["preview", "final"],
+          "default": "preview",
+          "description": "Delivery profile. preview = quick review render at the logical layout canvas (1920x1080 @ 30fps, CRF 28, low bitrate). final = true 4K UHD delivery: 3840x2160 @ 30fps via scale=2 on a 1920x1080 layout, H.264 High / yuv420p, hard-CBR video at target 48 Mbps by default (measured ~43 Mbps; target 40M–60M), AAC 320k when audio is muxed; delivered stream must be measured >=32 Mbps (ideal 40–60 Mbps). final rejects output.crf, non-h264 codecs, fps != 30, a layout that cannot scale to 3840x2160, or a resolution that is not 3840x2160."
+        },
         "resolution": {
+          "description": "Effective output resolution. null derives from the profile: preview = layout.width x layout.height; final = 3840x2160 (layout 1920x1080, scale 2). An explicit value that conflicts with the profile is a validation error (never a silent downscale).",
           "oneOf": [
             { "type": "null" },
             { "type": "string", "pattern": "^[0-9]{3,4}x[0-9]{3,4}$" },
             { "type": "object", "required": ["width", "height"], "properties": { "width": { "type": "integer", "minimum": 320 }, "height": { "type": "integer", "minimum": 240 } }, "additionalProperties": true }
           ]
         },
-        "fps": { "type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 120 },
-        "codec": { "enum": ["h264", "h265", "vp8", "vp9", "av1"] },
-        "crf": { "type": ["number", "null"], "minimum": 0, "maximum": 51 },
-        "bitrate": { "type": ["string", "null"], "pattern": "^[0-9]+(\\.[0-9]+)?[kKmM]?$" },
-        "audio": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/audioOut" }] },
+        "fps": { "type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 120, "description": "null follows layout.fps. final requires 30; preview uses layout.fps (a mismatching output.fps is a warning)." },
+        "codec": { "enum": ["h264", "h265", "vp8", "vp9", "av1"], "description": "final requires h264; preview accepts any supported codec." },
+        "crf": { "type": ["number", "null"], "minimum": 0, "maximum": 51, "description": "Preview quality override. null uses the preview preset CRF 28. final must be null/omitted because final encodes by video bitrate." },
+        "bitrate": { "type": ["string", "null"], "pattern": "^[0-9]+(\\.[0-9]+)?[kKmM]?$", "description": "Video target bitrate. For final, null defaults to 48M and an explicit value must be >=40M (recommended 40M–60M); final is hard-CBR and typically measures ~10% below target (40M -> ~36 Mbps, 48M -> ~43 Mbps), and the delivered stream must measure >=32 Mbps (ideal 40–60 Mbps). For preview, null means CRF mode; a value switches to bitrate mode." },
+        "audio": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/audioOut" }], "description": "Optional audio mux source. Video is always stream-copied; audio is encoded AAC (preview 192k / final 320k unless audio.bitrate overrides)." },
         "includeAudio": { "type": "boolean" },
         "stillAtSec": { "type": ["number", "null"], "minimum": 0 },
         "jpegQuality": { "type": "integer", "minimum": 1, "maximum": 100 }

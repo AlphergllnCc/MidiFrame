@@ -21,9 +21,11 @@ export interface Timeline {
 }
 
 export const PHASE_BLOCKS = ["cover", "endCard"];
+/** Blocks that live outside the content phase. Narration follows GLOBAL time across cover, content and end. */
+export const GLOBAL_BLOCKS = ["narration"];
 
 export function contentOrder(spec: ResolvedSpec): string[] {
-  return (spec.blocks?.order ?? []).filter((id: string) => !PHASE_BLOCKS.includes(id));
+  return (spec.blocks?.order ?? []).filter((id: string) => !PHASE_BLOCKS.includes(id) && !GLOBAL_BLOCKS.includes(id));
 }
 
 export function getTimeline(spec: ResolvedSpec, song?: SongData | null): Timeline {

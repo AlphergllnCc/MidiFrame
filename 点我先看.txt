@@ -4,5 +4,6 @@ MidiFrame / Spec Studio · 点我先看
 解压 zip 不会自动运行任何程序；解压后请双击根目录的「点我启动.bat」（兼容名 start.bat，两者相同）。
 首次运行需要 Node.js ≥ 20 且联网：会自动安装运行时依赖；首次渲染会下载 Chrome Headless Shell。
 启动后默认自动打开 http://127.0.0.1:4399/ ；如果端口被占用会自动顺延，请以黑色窗口里打印的 URL 为准。
+Studio 顶栏「给 Agent 用 · AI 接入」可复制 MCP 配置 / CLI 命令 / Prompt；右栏「解说词」对着成片时间轴写 cue，导出 Spec JSON 后 Agent 可直接渲染；先「预览 1080」验收，再「渲成片 4K」。
 使用期间请不要关闭黑色命令行窗口；按 Ctrl+C 或关闭窗口即可停止。
 更多说明：START-HERE.txt、README.zh-CN.md。
