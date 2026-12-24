@@ -1,0 +1,26 @@
+{
+  "specPath": "examples/demo/spec.json",
+  "patch": {
+    "theme": {
+      "colors": {
+        "bg": "#10202C",
+        "accent": "#FF6030",
+        "ink": "#F4F0E6"
+      }
+    },
+    "layout": {
+      "columns": {
+        "left": 730,
+        "right": 1030,
+        "gap": 32
+      },
+      "page": {
+        "width": 1030
+      }
+    },
+    "output": {
+      "profile": "preview"
+    }
+  },
+  "out": "examples/demo/agent-revised-spec.json"
+}

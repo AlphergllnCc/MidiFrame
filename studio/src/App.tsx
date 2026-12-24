@@ -16,6 +16,7 @@ import type { Media as PendingUpload, Project, Source } from "./projects.js";
 import { SyncControls, nearest, snapGrid } from "./SyncControls.js";
 import { VisualAssets } from "./VisualAssets.js";
 import { effectiveRenderProfile, formatBitrate } from "../../src/spec/profiles.js";
+import { readJsonInput, selectionRange, friendlyImportError, agentHandoff } from "./handoff.js";
 
 interface Preset {
   id: string;
@@ -57,6 +58,7 @@ interface RenderState {
   running: boolean;
   kind?: RenderKind;
   profile?: "preview" | "final";
+  range?: [number, number];
   startedAt?: number;
   elapsedMs?: number;
   result?: any;
@@ -166,6 +168,9 @@ export default function App() {
   const [now, setNow] = useState(Date.now());
   const [helpOpen, setHelpOpen] = useState(false);
   const [copyNote, setCopyNote] = useState<string | null>(null);
+  const [brief,setBrief] = useState("");
+  const [designReview,setDesignReview] = useState<{name:string; before:ResolvedSpec; after:ResolvedSpec; atSec:number}|null>(null);
+  const currentProject = useRef(project); currentProject.current = project;
   const [toast, setToast] = useState<string | null>(null);
 
   const visibleSong = useMemo(() => {
@@ -348,9 +353,40 @@ export default function App() {
     } catch (e) {
       if(ticket!==requestId.current)return;
       pendingRef.current=source.media;
-      setParseState({ busy: false, error: (e as Error).message });
+      setParseState({ busy: false, error: friendlyImportError(e) });
     }
   }, [edit,parseSource,source]);
+
+  const reviewDesign = useCallback(async (raw: any, name:string) => {
+    const snapshot=currentProject.current;
+    const ticket=++requestId.current;
+    setParseState({busy:true,error:null});
+    try {
+      const draft=structuredClone(raw);
+      delete draft.song;
+      // The imported design is not a replacement for uploaded source material.
+      // Keep current bound recording and sync data; changing audio is the audio editor's job.
+      delete draft.audio;
+      if (draft.output && typeof draft.output==="object" && !Array.isArray(draft.output)) {
+        draft.output.audio=snapshot.spec.output.audio;
+        draft.output.includeAudio=snapshot.spec.output.includeAudio;
+      }
+      const res=await fetch("/api/validate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({spec:draft})});
+      const data=await res.json();
+      if(!res.ok||!data.valid)throw Error((data.issues??[]).slice(0,4).map((i:any)=>i.path+" "+i.message).join("；")||data.message||"Spec 校验失败");
+      if(ticket!==requestId.current)return;
+      if(snapshot!==currentProject.current)throw Error("校验期间工程发生变化，请重新选择设计文件");
+      const after=data.spec as ResolvedSpec;
+      after.output={...after.output,audio:snapshot.spec.output.audio,includeAudio:snapshot.spec.output.includeAudio};
+      delete after.song; delete after.audio;
+      playerRef.current?.pause();setPlaying(false);
+      setDesignReview({name,before:snapshot.spec,after,atSec:Math.max(0,Math.min(Math.max(frame/fps,tl.contentStartSec),tl.endStartSec-1/fps))});
+      setParseState({busy:false,error:null,note:"设计已校验：请先对比，再决定是否应用"});
+    }catch(e){
+      if(ticket!==requestId.current)return;
+      setParseState({busy:false,error:friendlyImportError(e)});
+    }
+  },[frame,fps,tl.contentStartSec,tl.endStartSec]);
 
   const handleMidiFile = useCallback(
     async (file: File) => {
@@ -369,14 +405,16 @@ export default function App() {
     async (file: File) => {
       try {
         const text = await readFileText(file);
+        const input=readJsonInput(text,file.name);
+        if(input.kind==="spec"){await reviewDesign(input.value,file.name);return;}
         pendingRef.current = { ...pendingRef.current, metaName: file.name, metaText: text };
         if (pendingRef.current.midiBase64) await postParse(pendingRef.current, `合并 ${file.name} → parse_midi`);
         else setToast(`${file.name} 已就绪；再选 .mid 会一起解析`);
       } catch (e) {
-        setParseState({ busy: false, error: (e as Error).message });
+        setParseState({ busy: false, error: friendlyImportError(e) });
       }
     },
-    [postParse],
+    [postParse,reviewDesign],
   );
   const handleAudioFile = useCallback(
     async (file: File) => {
@@ -395,24 +433,32 @@ export default function App() {
   const onDrop = useCallback(
     async (e: DragEvent<HTMLDivElement>) => {
       e.preventDefault();
-      const files = Array.from(e.dataTransfer.files ?? []);
-      if (!files.length) return;
-      let pending = pendingRef.current.midiBase64 && files.some(f=>/\.midi?$/i.test(f.name))?{} as PendingUpload:{...pendingRef.current};
-      for (const file of files) {
-        const lower = file.name.toLowerCase();
-        if (lower.endsWith(".mid") || lower.endsWith(".midi")) {
-          pending = { ...pending, midiName: file.name, midiBase64: await readFileBase64(file) };
-        } else if (lower.endsWith(".json")) {
-          pending = { ...pending, metaName: file.name, metaText: await readFileText(file) };
-        } else if (file.type.startsWith("audio/") || AUDIO_EXT.test(file.name)) {
-          pending = { ...pending, audioName: file.name, audioBase64: await readFileBase64(file) };
+      const files=Array.from(e.dataTransfer.files ?? []);
+      if(!files.length)return;
+      try {
+        const jsons=await Promise.all(files.filter(f=>/\.json$/i.test(f.name)).map(async file=>{
+          const text=await readFileText(file);
+          return {file,text,input:readJsonInput(text,file.name)};
+        }));
+        const designs=jsons.filter(x=>x.input.kind==="spec");
+        if(designs.length){
+          if(files.length!==1)throw Error("请先导入 MIDI、音频等素材，再单独拖入 Agent 的一份设计 JSON。");
+          await reviewDesign(designs[0].input.value,designs[0].file.name);
+          return;
         }
-      }
-      pendingRef.current = pending;
-      if (pending.midiBase64) await postParse(pending, `拖入 ${files.map((f) => f.name).join(" + ")} → parse_midi`);
-      else setToast("还需要一个 .mid 文件");
-    },
-    [postParse],
+        if(jsons.length>1)throw Error("一次只能导入一份曲目信息 JSON。");
+        let pending:PendingUpload=pendingRef.current.midiBase64&&files.some(f=>/\.midi?$/i.test(f.name))?{}:{...pendingRef.current};
+        for(const file of files){
+          if(/\.midi?$/i.test(file.name)) pending={...pending,midiName:file.name,midiBase64:await readFileBase64(file)};
+          else if(/\.json$/i.test(file.name)) pending={...pending,metaName:file.name,metaText:jsons[0].text};
+          else if(file.type.startsWith("audio/")||AUDIO_EXT.test(file.name)) pending={...pending,audioName:file.name,audioBase64:await readFileBase64(file)};
+          else throw Error("不支持的文件："+file.name+"。请选择 MIDI、音频或 JSON；GP 曲谱请先转换成 MIDI。");
+        }
+        pendingRef.current=pending;
+        if(pending.midiBase64)await postParse(pending);
+        else setToast("还需要一个 .mid 文件");
+      }catch(e){setParseState({busy:false,error:friendlyImportError(e)});}
+    },[postParse,reviewDesign],
   );
 
   const loadDemo = useCallback(async () => {
@@ -620,16 +666,17 @@ export default function App() {
 
   // ---- render (serialized on the server) ------------------------------------
   const runRender = useCallback(
-    async (kind: RenderKind, profile?: "preview" | "final") => {
+    async (kind: RenderKind, profile?: "preview" | "final", range?: [number,number]) => {
       if (renderState.running) return;
       playerRef.current?.pause();
       setPlaying(false);
       const startedAt = Date.now();
-      setRenderState({ running: true, kind, profile, startedAt });
+      setRenderState({ running: true, kind, profile, range, startedAt });
       setNow(startedAt);
       try {
         const body: any = { kind, spec, song: visibleSongRef.current };
         if (kind === "video" && profile) body.profile = profile;
+        if(kind==="video"&&profile==="preview"&&range)body.frameRange=range;
         if (audioInfo) body.audio = { name: audioInfo.name, path: audioInfo.path };
         if (kind === "still") body.atSec = frame / fps;
         const res = await fetch("/api/render", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -640,14 +687,14 @@ export default function App() {
           data = { ok: false, code: "BAD_RESPONSE", message: `服务未返回 JSON（HTTP ${res.status}）`, logs: [] };
         }
         if (!res.ok || !data.ok) {
-          setRenderState({ running: false, kind, profile, startedAt, elapsedMs: Date.now() - startedAt, result: data, error: data.message || data.code || `HTTP ${res.status}` });
+          setRenderState({ running: false, kind, profile, range, startedAt, elapsedMs: Date.now() - startedAt, result: data, error: data.message || data.code || `HTTP ${res.status}` });
           setToast(`渲染失败：${data.code || res.status}`);
         } else {
-          setRenderState({ running: false, kind, profile, startedAt, elapsedMs: Date.now() - startedAt, result: data, error: undefined });
+          setRenderState({ running: false, kind, profile, range, startedAt, elapsedMs: Date.now() - startedAt, result: data, error: undefined });
           setToast(`${renderKindLabel(kind, profile)} 渲染完成`);
         }
       } catch (e) {
-          setRenderState({ running: false, kind, profile, startedAt, elapsedMs: Date.now() - startedAt, error: (e as Error).message });
+          setRenderState({ running: false, kind, profile, range, startedAt, elapsedMs: Date.now() - startedAt, error: (e as Error).message });
         setToast("渲染请求失败");
       }
     },
@@ -672,6 +719,10 @@ export default function App() {
   };
 
   const trackList = song?.tracks ?? [];
+  const previewTimeline=getTimeline({...spec,output:{...spec.output,fps:preview.fps}},visibleSong);
+  const range=selectionRange(loop.start,loop.end,previewTimeline.fps,previewTimeline.totalFrames);
+  const previewAudio=audioInfo&&spec.output.includeAudio!==false?"有声（已附加录音）":"静音（未附加录音或关闭音频）";
+  const taskPrompt=agentHandoff({brief,title:spec.project.title,midi:source.media.midiName,audio:source.media.audioName,meta:source.media.metaName,trackCount:trackList.length,noteCount:song?.notes?.length??0,specFile:(spec.project.id||"midi-breakdown")+"-spec.json"});
   const renderElapsed = renderState.running && renderState.startedAt ? Math.max(0, (now - renderState.startedAt) / 1000) : 0;
   const artifacts: any[] = renderState.result?.artifacts ?? [];
   const renderLogs: string[] = renderState.result?.logs ?? [];
@@ -703,7 +754,7 @@ export default function App() {
         </div>
         <div className="top-actions">
           <button type="button" className="btn agent-entry" id="helpOpen" data-testid="agent-entry" onClick={() => setHelpOpen(true)}>
-            给 Agent 用<span className="agent-entry-extra"> · AI 接入</span>
+            让 Agent 改当前作品<span className="agent-entry-extra"> · AI 接入</span>
           </button>
           <span className={`val-chip ${validation ? (validation.valid ? "ok" : "bad") : ""}`} id="validationChip" title="validate_spec 实时校验">
             <i /> {validation ? (validation.valid ? "Spec 有效" : `${validation.errorCount ?? validation.issues.length} 项错误`) : "校验中…"}
@@ -719,7 +770,7 @@ export default function App() {
             渲染封面
           </button>
           <button type="button" className="btn primary" id="renderPreview" disabled={renderState.running||parseState.busy} onClick={() => runRender("video", "preview")} title={preview.width+"×"+preview.height+" · "+preview.fps+" fps · "+previewEncoding}>
-            {renderState.running && renderState.kind === "video" && renderState.profile === "preview" ? "渲染中…" : "预览 1080"}
+            {renderState.running && renderState.kind === "video" && renderState.profile === "preview" && !renderState.range ? "渲染中…" : "整曲预览 1080"}
           </button>
           <button
             type="button"
@@ -753,8 +804,8 @@ export default function App() {
             <ProjectTools editor={editor} restore={restore} reset={reset} toast={setToast} busy={parseState.busy}/>
             <div className="dropzone" id="dropzone" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
               <div className="drop-icon">01</div>
-              <div className="drop-title">拖入 .mid / 音频 / meta.json</div>
-              <div className="drop-sub">.mid 必需 · 其余可选。服务端调用 <code>parse_midi</code>。</div>
+              <div className="drop-title">拖入 MIDI / 音频 / JSON</div>
+              <div className="drop-sub">MIDI 为曲谱；JSON 自动区分曲目信息与 Agent 设计。</div>
               <div className="drop-actions">
                 <label className="file-btn primary-file" htmlFor="midiInput">
                   选择 .mid
@@ -763,7 +814,7 @@ export default function App() {
                   ＋ 音频
                 </label>
                 <label className="file-btn" htmlFor="metaInput">
-                  ＋ meta.json
+                  ＋ JSON（设计 / 曲目信息）
                 </label>
               </div>
               <input id="midiInput" data-testid="midi-input" className="visually-hidden" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" onChange={onFileInput("midi")} />
@@ -802,14 +853,14 @@ export default function App() {
             {parseState.busy ? <div className="inline-status busy">调用 parse_midi 解析中…</div> : null}
             {parseState.error ? (
               <div className="inline-status error" role="alert">
-                解析失败：{parseState.error}
+                {parseState.error}
               </div>
             ) : null}
             {parseState.note && !parseState.busy && !parseState.error ? <div className="inline-status ok">{parseState.note}</div> : null}
 
             <VisualAssets spec={spec} setSpec={setSpec} toast={setToast}/>
             <button type="button" className="agent-callout" id="agentHint" data-testid="agent-hint" onClick={() => setHelpOpen(true)} title="这是给 AI 用的工具：打开 AI 接入面板">
-              <span className="agent-entry-star">✦</span> 给 AI 用：点此把接入方式交给 Agent <span className="agent-callout-arrow">→</span>
+              <span className="agent-entry-star">✦</span> 让 Agent 改当前作品 <span className="agent-callout-arrow">→</span>
             </button>
 
             <div className="section-head">
@@ -974,7 +1025,11 @@ export default function App() {
           </div>
 
           <SyncControls project={project} edit={edit} frame={frame} tl={tl} cover={mode==="cover"}
-            playing={playing} seek={seekGlobalSec} points={points} toast={setToast}/>
+            playing={playing} seek={seekGlobalSec} points={points} toast={setToast}
+              outputHint={"整曲 "+tl.totalSeconds.toFixed(2)+"s · "+previewAudio}
+              rangeHint={range?((range[1]-range[0]+1)/previewTimeline.fps).toFixed(2)+"s · "+previewAudio:"先在时间轴设置入点、出点"}
+              canRenderRange={Boolean(range&&song&&!renderState.running&&!parseState.busy)}
+              onRenderRange={()=>range&&runRender("video","preview",range)}/>
 
           {renderState.running || renderState.result || renderState.error ? (
             <div className={`render-task ${renderState.running ? "is-running" : renderState.error ? "is-error" : "is-done"}`} data-testid="render-status" data-state={renderState.running ? "running" : renderState.error ? "error" : "done"} id="renderStatus">
@@ -982,7 +1037,7 @@ export default function App() {
                 {renderState.running ? (
                   <>
                     <div className="render-title">
-                      <span className="spinner" /> 正在渲染 {renderKindLabel(renderState.kind, renderState.profile)}… <b>{renderElapsed.toFixed(1)}s</b>
+                      <span className="spinner" /> 正在渲染 {renderState.range?"选段 · ":""}{renderKindLabel(renderState.kind, renderState.profile)}… <b>{renderElapsed.toFixed(1)}s</b>
                     </div>
                     <div className="progress indeterminate" aria-label="渲染中">
                       <i />
@@ -999,7 +1054,7 @@ export default function App() {
                 ) : (
                   <>
                     <div className="render-title ok">
-                      渲染完成 · {renderKindLabel(renderState.kind, renderState.profile)} · {(Number(renderState.elapsedMs) / 1000).toFixed(1)}s
+                      渲染完成 · {renderState.range?"选段 · ":""}{renderKindLabel(renderState.kind, renderState.profile)} · {(Number(renderState.elapsedMs) / 1000).toFixed(1)}s
                     </div>
                     <div className="product-row">
                       {artifacts.map((a) => (
@@ -1222,6 +1277,19 @@ export default function App() {
                 关闭 ✕
               </button>
             </div>
+            <section className="agent-quick" id="agentQuick">
+              <b>一句话交接当前作品</b>
+              <p>{spec.project.title||"未命名"} · {trackList.length} 条轨道 · {song?.notes?.length??0} 个音符</p>
+              <label htmlFor="agentBrief">你想怎么改？</label>
+              <textarea id="agentBrief" rows={2} value={brief} onChange={e=>setBrief(e.target.value)} placeholder="例如：做成深夜橙蓝风，左栏放大，先给我一秒样片"/>
+              <div className="modal-row">
+                <button type="button" className="btn primary" id="copyTask" onClick={()=>copyText(taskPrompt,"task")}>复制当前任务{copyNote==="task"?" · 已复制 ✓":""}</button>
+                <button type="button" className="btn soft" id="downloadTaskSpec" onClick={exportSpec}>下载当前设计 JSON</button>
+              </div>
+              <p>把任务、下载的设计 JSON 和原始 MIDI/音频交给 Agent。将 Agent 返回的完整设计 JSON 拖回本站，对比后应用；不用改代码。</p>
+              <details className="agent-preview-task"><summary>查看复制的任务文字</summary><textarea id="taskPreview" readOnly rows={8} value={taskPrompt}/></details>
+            </section>
+            <details id="agentAdvanced" className="agent-advanced"><summary>进阶：安装 MCP / CLI、完整技术协议</summary>
             <p className="modal-lead">
               Studio 只是给人看的预览 / 调参台；真正干活的是<b>宿主 Agent</b>。把下面任一方式交给它，让它自己读 Spec、跑渲染 —— <b>MCP 最推荐</b>；不接 MCP 也能用 CLI / API。
             </p>
@@ -1242,7 +1310,7 @@ export default function App() {
                 <span>⑤ render_cover（可选）→ render_still 1080 → inspect_frame</span>
                 <span className="gate">⑥ 用户确认静帧 / 预览验收通过</span>
                 <span>⑦ render_video preview 1080 → inspect_frame 抽帧验收</span>
-                <span className="gate final">⑧ 验收通过且用户点头 → render_video profile=final 4K 高码率</span>
+                <span className="gate final">⑧ 验收通过且用户点头 → render_video（spec.output.profile=final）4K 高码率</span>
               </div>
               <div className="agent-flow-rule">
                 <b>禁止</b>：没确认静帧 / 预览就直接渲 4K；禁止静默降分辨率 / 降档；禁止 1080 放大冒充 4K。preview=1920×1080 低码率；final=3840×2160，视频 ≥32 Mbps（目标 40–60 Mbps）。4K 前用户没点头必须先问。
@@ -1342,9 +1410,40 @@ export default function App() {
             <p className="modal-fine">
               Player 可实时预览，封面 / 静帧 / MP4 仍由后端 Remotion 渲染。示例素材为项目自制 MIDI，不含真实歌曲。自 v0.3.1 起，本项目自有内容采用 <a href={STUDIO_BRAND.licenseUrl} target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>（署名、非商业性使用、相同方式共享）；已发布旧版本的许可保持不变。Remotion 等第三方组件继续使用各自许可证。
             </p>
+            </details>
           </div>
         </div>
       ) : null}
+
+      {designReview&&<div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="设计前后对比" id="designReview">
+        <div className="modal design-review-modal">
+          <h2>对比 Agent 返回的设计</h2>
+          <p>{designReview.name} · 同一播放位置 {designReview.atSec.toFixed(2)}s · 保留原 MIDI、录音和校时。</p>
+          <div className="design-comparison">
+            {[["修改前",designReview.before],["修改后",designReview.after]].map(([label,item])=>{
+              const visual=item as ResolvedSpec;
+              const timeline=getTimeline(visual,visibleSong);
+              return <div key={label as string}>
+                <b>{label as string} · {visual.project.title||"未命名"}</b>
+                <Player component={Breakdown as any} inputProps={{spec:visual,song:visibleSong} as any}
+                  durationInFrames={timeline.totalFrames} fps={timeline.fps}
+                  compositionWidth={visual.layout.width} compositionHeight={visual.layout.height}
+                  initialFrame={Math.min(timeline.totalFrames-1,Math.round(designReview.atSec*timeline.fps))}
+                  controls={false} style={{width:"100%",aspectRatio:visual.layout.width+"/"+visual.layout.height}}/>
+              </div>;
+            })}
+          </div>
+          <div className="modal-row">
+            <button className="btn ghost" id="cancelDesign" onClick={()=>{setDesignReview(null);setParseState({busy:false,error:null,note:"已取消，当前工程不变"});}}>取消</button>
+            <button className="btn primary" id="applyDesign" onClick={()=>{
+              if(currentProject.current.spec!==designReview.before){setDesignReview(null);setParseState({busy:false,error:"工程已经变化，请重新导入此设计；原工程已保留。"});return;}
+              setSpec(designReview.after);setDesignReview(null);
+              setParseState({busy:false,error:null,note:"新设计已应用："+designReview.name+" · 可撤销"});
+              setToast("新设计已应用，Ctrl+Z 或点撤销恢复");
+            }}>应用新设计（可撤销）</button>
+          </div>
+        </div>
+      </div>}
 
       {toast ? (
         <div className="toast" id="toast" role="status">

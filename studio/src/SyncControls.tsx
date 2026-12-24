@@ -57,9 +57,10 @@ function waveform(peaks:Peaks,cfg:AudioOutSpec,total:number){
 interface Props {
   project:Project;edit:(fn:(p:Project)=>Project,field?:string)=>void;
   frame:number;tl:Timeline;cover:boolean;playing:boolean;seek:(t:number)=>void;points:number[];toast:(s:string)=>void;
+  outputHint:string;rangeHint:string;canRenderRange:boolean;onRenderRange:()=>void;
 }
 
-export function SyncControls({project,edit,frame,tl,cover,playing,seek,points,toast}:Props){
+export function SyncControls({project,edit,frame,tl,cover,playing,seek,points,toast,outputHint,rangeHint,canRenderRange,onRenderRange}:Props){
   const {source,spec,snap,loop}=project;
   const raw=source.media.audioBase64;
   const cfg=spec.output.audio;
@@ -163,6 +164,11 @@ export function SyncControls({project,edit,frame,tl,cover,playing,seek,points,to
         <label>偏移 <input id="audioOffsetMs" type="number" step="1" value={Math.round((cfg?.offsetSec??0)*1000)}
           onChange={e=>patch({offsetSec:Number(e.target.value)/1000},"offset")}/> ms</label>
       </>}
+    </div>
+    <div className="edit-row range-export">
+      <span id="wholeHint" className="range-hint">{outputHint}</span>
+      <button id="renderRange" disabled={!canRenderRange} onClick={onRenderRange}>导出选段 1080</button>
+      <span id="rangeHint" className="range-hint">{rangeHint}</span>
     </div>
     {attached&&<details id="audioAnchors"><summary>音频对齐 · {Array.isArray(anchors)?anchors.length:0} 个锚点
       <span>{error?"请检查锚点顺序":outside?"当前速度超出试听范围":!spec.output.includeAudio?"输出音频已关闭":status||"正值延后，负值提前"}</span>

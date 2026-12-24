@@ -308,3 +308,17 @@ option { background: #ffffff; color: var(--ink); }
 .release-help:hover { border-color:var(--ink); background:var(--panel-2); text-decoration:underline; }
 .release-help-panel { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px; border:1px solid var(--line); font:12px/1.5 var(--sans); color:var(--muted); }
 .release-help-panel > div { flex:1 1 280px; }
+/* Agent-first exchange and sample export: essential controls precede protocol. */
+.agent-quick { display:grid; gap:8px; padding:14px; border:1px solid var(--line-strong); margin-bottom:14px; }
+.agent-quick > p { margin:0; font:12px/1.5 var(--sans); color:var(--muted); overflow-wrap:anywhere; }
+.agent-quick label { font:600 13px var(--sans); }
+.agent-quick textarea { display:block; width:100%; font:13px/1.5 var(--sans); color:var(--ink); background:var(--paper); border:1px solid var(--line-strong); padding:8px; resize:vertical; box-sizing:border-box; }
+.agent-quick .modal-row { display:flex; flex-wrap:wrap; gap:6px; }
+.agent-advanced > summary,.agent-preview-task > summary { cursor:pointer; font:600 13px var(--sans); padding:8px 0; color:var(--ink); }
+.design-review-modal { width:min(1050px,94vw); }
+.design-comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:14px 0; }
+.design-comparison > div { min-width:0; }
+.design-comparison b { display:block; font:13px var(--sans); margin-bottom:6px; }
+.range-hint { font:11px/1.4 var(--sans); color:var(--muted); }
+.range-export #renderRange:not(:disabled) { color:var(--paper); background:var(--ink); }
+@media(max-width:760px){.design-comparison{grid-template-columns:1fr;}}

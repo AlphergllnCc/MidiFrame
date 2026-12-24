@@ -1,0 +1,9 @@
+{
+  "specPath": "examples/demo/agent-revised-spec.json",
+  "songPath": "out/agent-quickstart/song.json",
+  "out": "out/agent-quickstart/sample.mp4",
+  "frameRange": [
+    120,
+    149
+  ]
+}

@@ -105,3 +105,15 @@ test("all tool schemas introspect and renderers resolve song paths before starti
     assert.equal(result.code, "VALIDATION_ERROR");
   }
 });
+
+test("agent quickstart argument files match strict tool schemas; wrong profile field is actionable",async()=>{
+  const files={parse:"parse_midi",patch:"patch_spec",still:"render_still",inspect:"inspect_frame",video:"render_video"};
+  for(const [name,tool] of Object.entries(files)){
+    const args=JSON.parse(fs.readFileSync(path.resolve(cwd,"examples/agent-quickstart",name+".json"),"utf8"));
+    assert.deepEqual(validateToolArgs(tool,args),[]);
+  }
+  const wrong=await dispatchTool("render_video",{specPath,out:"out/never-created.mp4",profile:"preview"},{cwd});
+  assert.equal(wrong.ok,false);assert.match(wrong.message??"",/spec\.output\.profile/);
+  assert.equal((wrong.issues as any[])[0].path,"/profile");
+  assert.equal((wrong.nextStep as any).patch.output.profile,"preview");
+});

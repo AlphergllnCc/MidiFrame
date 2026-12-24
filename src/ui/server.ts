@@ -76,9 +76,9 @@ function buildPrompt(): string {
     "【工作流（必须按顺序，硬门禁）】",
     "1. describe_capabilities → get_schema（name: spec；必要时查 input / output）→ parse_midi → validate_spec / resolve_spec。",
     "2. 只通过 JSON Spec 定制：theme、layout、blocks.order、blocks.<id>.{enabled, props, style}、project.copy、rules、motion、effects、output、audio。未知 token 允许透传；null 禁用块、false 关闭、数组整体替换、对象深合并。不要改组件，也不要把缺省值写死进代码。",
-    "3. render_cover（可选）→ render_still（默认 profile=preview，1920×1080）→ inspect_frame 看静帧；把封面/静帧交给用户或宿主确认。用户没确认静帧前，不要渲视频，更不要渲 4K。",
-    "4. render_video（profile=preview；1920×1080 低码率）→ inspect_frame 抽帧并检查尺寸/帧数/码率 → 交给用户验收预览。一次只跑一个渲染，产物写到 out/。",
-    "5. 只有用户明确验收通过并点头，才允许 render_video（profile=final，4K 高码率）。4K 前若用户没有明确同意，必须先问：「预览已验收，可以渲 4K 成片吗？」",
+    "3. render_cover（可选）→ render_still（spec.output.profile=preview，1920×1080）→ inspect_frame 看静帧；把封面/静帧交给用户或宿主确认。用户没确认静帧前，不要渲视频，更不要渲 4K。",
+    "4. render_video（spec.output.profile=preview；1920×1080 低码率）→ inspect_frame 抽帧并检查尺寸/帧数/码率 → 交给用户验收预览。一次只跑一个渲染，产物写到 out/。",
+    "5. 只有用户明确验收通过并点头，才允许 render_video（spec.output.profile=final，4K 高码率）。4K 前若用户没有明确同意，必须先问：「预览已验收，可以渲 4K 成片吗？」",
     "6. validate_spec 的报错先修到 valid=true；warnings 必须保留并转述，不得隐瞒。",
     "",
     "【预览 / 成片档位与禁止事项】",
@@ -133,7 +133,12 @@ function buildCliCommands(): string[] {
     "node dist/cli/index.js validate_spec --spec examples/demo/spec.json",
     "node dist/cli/index.js parse_midi --midi examples/demo/demo-music.mid --meta examples/demo/meta.json",
     "node dist/cli/index.js render_cover --spec examples/demo/spec.json --out out/demo/cover.png",
-    "npm run demo   # parse → cover → still → MP4 → inspect 全套",
+    "node dist/cli/index.js parse_midi examples/agent-quickstart/parse.json",
+    "node dist/cli/index.js patch_spec examples/agent-quickstart/patch.json",
+    "node dist/cli/index.js render_still examples/agent-quickstart/still.json",
+    "node dist/cli/index.js inspect_frame examples/agent-quickstart/inspect.json",
+    "# 用户确认静帧后，再运行下一行（30 帧 / 1 秒）",
+    "node dist/cli/index.js render_video examples/agent-quickstart/video.json",
   ];
 }
 
@@ -477,6 +482,12 @@ async function handleRender(body: any): Promise<any> {
       spec.output = { ...(spec.output ?? {}), audio: { ...existing, path: body.audio.path }, includeAudio: spec.output?.includeAudio !== false };
       args.spec = spec;
       args.song = { ...(song ?? {}), audio: { ...(song?.audio ?? {}), path: body.audio.path } };
+    }
+    // An A/B sample is explicit and limited to the preview tier. The tool
+    // validates inclusive frame indices against the resolved timeline.
+    if(body.frameRange!==undefined){
+      if(kind!=="video"||body.profile!=="preview")return failureEnvelope("VALIDATION_ERROR","frameRange is only available for 1080 preview samples.");
+      args.frameRange=body.frameRange;
     }
     if (kind === "still" && Number.isFinite(Number(body.atSec)) && Number(body.atSec) >= 0) args.atSec = Number(body.atSec);
     args.out = out;

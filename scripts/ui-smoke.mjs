@@ -242,6 +242,7 @@ try {
   const topEntryVisible = await page.locator("#helpOpen").isVisible();
   await page.locator("#helpOpen").click();
   await page.waitForSelector("#helpModal", { timeout: 5000 });
+  await page.locator("#agentAdvanced > summary").click();
   await page.waitForTimeout(350);
   const agentPanel = await page.evaluate(() => {
     const text = (sel) => document.querySelector(sel)?.textContent?.trim() ?? "";
@@ -276,7 +277,7 @@ try {
     agentPanel.mcpDisplay.includes('"cwd"') &&
     agentPanel.cli.includes("node dist/cli/index.js describe_capabilities") &&
     agentPanel.cli.includes("parse_midi") &&
-    agentPanel.cli.includes("npm run demo") &&
+    agentPanel.cli.includes("examples/agent-quickstart/video.json") &&
     ["describe_capabilities", "get_schema", "parse_midi", "validate_spec", "resolve_spec", "render_cover", "render_still", "render_video", "warnings"].every((k) => agentPanel.prompt.includes(k)) &&
     /render_video/.test(agentPanel.prompt) &&
     agentPanel.selfChecks.some((s) => s.text.includes("describe_capabilities")) &&
@@ -322,6 +323,7 @@ try {
   // left-column hint must open the same panel
   await page.locator("#agentHint").click();
   await page.waitForSelector("#helpModal", { timeout: 5000 });
+  await page.locator("#agentAdvanced > summary").click();
   await page.locator("#helpClose").click();
   await page.waitForSelector("#helpModal", { state: "detached", timeout: 5000 });
   await page.waitForTimeout(300);

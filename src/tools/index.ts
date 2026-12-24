@@ -77,7 +77,7 @@ const TOOL_META: Record<ToolName, { title: string; description: string }> = {
   },
   render_video: {
     title: "Render video",
-    description: "Render the full breakdown film with Remotion, optionally muxing output.audio with ffmpeg (AAC), then ffprobe it. One render at a time per process.",
+    description: "Render the full film or frameRange sample (inclusive start/end). Set the tier via spec.output.profile, not a top-level profile argument. For an initial sample use preview, then inspect; final only after explicit user approval. One render at a time per process.",
   },
   inspect_frame: {
     title: "Inspect frame",
@@ -194,6 +194,14 @@ function describeCapabilities(_args: Record<string, any>, _cwd: string): ToolRes
   };
   return success({
     tools,
+    quickstart:{
+      root:"Run from the kit root. Each CLI argument JSON is also the exact MCP tool arguments.",
+      first:"describe_capabilities then get_schema {name:'input',tool:'patch_spec'} if needed",
+      design:{tool:"patch_spec",argsFile:"examples/agent-quickstart/patch.json"},
+      still:{tool:"render_still",argsFile:"examples/agent-quickstart/still.json"},
+      sample:{tool:"render_video",argsFile:"examples/agent-quickstart/video.json",after:"User accepts still; profile lives in spec.output.profile; range is inclusive."},
+      guide:"examples/agent-quickstart/README.md"
+    },
     blocks: BLOCKS,
     configurable,
     version: VERSION,

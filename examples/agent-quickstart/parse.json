@@ -1,0 +1,6 @@
+{
+  "midi": "examples/demo/demo-music.mid",
+  "meta": "examples/demo/meta.json",
+  "out": "out/agent-quickstart/song.json",
+  "summaryOnly": true
+}

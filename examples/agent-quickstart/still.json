@@ -1,0 +1,6 @@
+{
+  "specPath": "examples/demo/agent-revised-spec.json",
+  "songPath": "out/agent-quickstart/song.json",
+  "out": "out/agent-quickstart/still.png",
+  "frame": 120
+}
