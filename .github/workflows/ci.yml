@@ -14,7 +14,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      # The repository uses SHA-256 object IDs. Fetching the event's bare SHA
+      # through checkout@v4 failed ("couldn't find remote ref"). Fetch the
+      # named event ref in the correct object format, then check out and
+      # verify the exact event commit. Do not silently test a newer branch tip.
+      - name: Checkout exact event commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${#GITHUB_SHA}" in
+            64) object_format=sha256 ;;
+            40) object_format=sha1 ;;
+            *) echo "Unsupported event object id"; exit 1 ;;
+          esac
+          git init --object-format="$object_format"
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags origin "$GITHUB_REF"
+          git cat-file -e "${GITHUB_SHA}^{commit}"
+          git checkout --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

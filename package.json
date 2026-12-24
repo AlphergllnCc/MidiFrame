@@ -1,9 +1,9 @@
 {
   "name": "midi-breakdown-kit",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "AI-first, fully spec-driven toolkit for turning MIDI into music-breakdown covers, stills and short videos. MCP + JSON Schema + TypeScript API.",
   "type": "module",
-  "license": "CC-BY-4.0",
+  "license": "CC-BY-NC-SA-4.0",
   "bin": {
     "midi-breakdown": "dist/cli/index.js"
   },

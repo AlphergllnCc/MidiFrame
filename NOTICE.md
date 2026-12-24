@@ -1,20 +1,31 @@
 # NOTICE
 
-This project is released under the **Creative Commons Attribution 4.0 International License
-(CC BY 4.0; see `LICENSE`)**. It builds on the following third-party software. Versions below
-match `package.json` / `package-lock.json` at v0.3.0.
+Copyright (c) 2026 Alpherg / MidiFrame.
 
-## Attribution (CC BY 4.0)
+Starting with v0.3.1, this project's original material is offered under
+**CC BY-NC-SA 4.0 (SPDX: CC-BY-NC-SA-4.0; see [LICENSE](LICENSE))**.
+The official [license deed](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+and [legal code](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.en)
+govern noncommercial use, attribution and share-alike obligations. The unmodified
+official legal text in LICENSE is from
+<https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.txt>. This is a
+source-available release, not OSI-approved open source.
 
-Credit for this project: **Alpherg / MidiFrame** — <https://github.com/AlphergllnCc/MidiFrame>.
+Versions v0.3.0 and earlier were offered under CC BY 4.0; prior grants remain
+effective for those versions and previously released material under their
+original terms. Third-party components retain their own licenses. Versions below
+match `package.json` / `package-lock.json` at v0.3.1.
 
-When you share or adapt the original code, documentation, demo MIDI, demo copy or SVG artwork,
-keep the "Alpherg / MidiFrame" credit, link to the repository and to the licence
-(<https://creativecommons.org/licenses/by/4.0/>), and indicate if changes were made. Suggested format:
+## Attribution (CC BY-NC-SA 4.0)
 
-> midi-breakdown-kit / MidiFrame by Alpherg — https://github.com/AlphergllnCc/MidiFrame — licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Credit for the original project: **Alpherg / MidiFrame** — <https://github.com/AlphergllnCc/MidiFrame>.
+When redistributing project-owned material under this license, retain attribution,
+the license link, and modification notices; distributed adaptations must comply
+with the share-alike requirements. Commercial use is not authorized by this license.
 
-Third-party components listed below keep their own licences; CC BY 4.0 does not override them.
+> MidiFrame by Alpherg — https://github.com/AlphergllnCc/MidiFrame — CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+Third-party components listed below keep their own licences; CC BY-NC-SA 4.0 does not override them.
 
 ## Runtime dependencies
 
@@ -42,7 +53,7 @@ See your ffmpeg build's license (FFmpeg is LGPL/GPL depending on build) for redi
 
 ## Remotion license — read before commercial use
 
-Remotion is **not** covered by this project's CC BY 4.0 licence. At the pinned version it is offered under the Remotion License,
+Remotion is **not** covered by this project's CC BY-NC-SA 4.0 licence. At the pinned version it is offered under the Remotion License,
 which permits free use for individuals and small teams/companies and requires a paid company license
 for larger for-profit organizations. Review the current terms at
 <https://www.remotion.dev/docs/license> and confirm they fit your use before distributing or
@@ -52,8 +63,9 @@ for another engine, but v0.1 ships Remotion as required.
 
 ## Demo assets and originality
 
-Everything under `examples/demo/` is original to this project and released under the same
-CC BY 4.0 license as the rest of the repository:
+The project-owned demo material under `examples/demo/` is included in v0.3.1
+under the release license; CC BY 4.0 grants previously made on unchanged demo
+material remain effective:
 
 - `examples/demo/demo-music.mid` — synthesized by `scripts/generate-demo.mjs` with `@tonejs/midi`:
   8 bars, 104 BPM, 4/4, 5 tracks (lead synth, bass, electric keys, pad strings, GM drum kit),

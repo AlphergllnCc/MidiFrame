@@ -223,6 +223,8 @@ try {
   record("layout.title", /Spec Studio/.test(layout.title), layout.title);
   record("layout.presetsAndTracks", layout.presets === 3 && layout.tracks === 5, `presets=${layout.presets} tracks=${layout.tracks}`);
   record("validation.initialValid", /Spec 有效/.test(layout.validation ?? ""), layout.validation);
+  const releaseLink = page.locator('a[href="https://github.com/AlphergllnCc/MidiFrame/releases/latest"]').first();
+  record("release.downloadLink", await releaseLink.isVisible(), "Visible link to the official latest release");
   const w3Ok =
     layout.field === "#fbfbf9" && layout.paper === "#ffffff" && layout.deep === "#111111" && layout.amber === "#e39a5c" &&
     layout.bodyBg === "rgb(251, 251, 249)" && layout.topbarBg === "rgb(255, 255, 255)" && layout.stageBg === "rgb(12, 11, 10)" &&
@@ -390,6 +392,9 @@ try {
   }));
   result.measurements.swissPreset = swiss;
   record("preset.swiss", swiss.accent === "#e5352b" && swiss.bg === "#f2efe6" && swiss.active === "swiss" && /0000/.test(swiss.frame ?? ""), `accent=${swiss.accent} bg=${swiss.bg} frame=${swiss.frame}`);
+  await setNative(page, "#seekSlider", 294);
+  await page.waitForTimeout(500);
+  await page.screenshot({path: path.join(OUT, "ui-spec-studio-swiss.png")});
 
   // ---- 7. clean reload → final screenshot → upload demo MIDI ------------------------
   await page.reload({ waitUntil: "domcontentloaded" });

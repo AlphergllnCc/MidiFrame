@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * npm run demo — build, parse the existing bundled CC BY 4.0 demo MIDI, then render:
+ * npm run demo — build, parse the existing bundled CC BY-NC-SA 4.0 demo MIDI, then render:
  *   out/demo/cover.png, out/demo/still.png, out/demo/demo.mp4
  * and inspect the results. Renders run sequentially; summary goes to out/demo/summary.json.
  */
@@ -82,7 +82,8 @@ try {
       midi: "examples/demo/demo-music.mid",
       spec: "examples/demo/spec.json",
       alternateSpec: "examples/demo/alternate.spec.json",
-      license: "CC BY 4.0 (bundled demo; no third-party song, audio, artwork or lyrics)",
+      license: "CC BY-NC-SA 4.0 (bundled demo; no third-party song, audio, artwork or lyrics)",
+      licenseNote: "Earlier grants for previously released material remain valid.",
     },
     parse: { metrics: parsed.metrics, warnings: parsed.warnings ?? [] },
     steps: steps.map(({ label, result }) => ({

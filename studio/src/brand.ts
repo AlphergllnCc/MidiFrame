@@ -14,6 +14,8 @@ export const STUDIO_BRAND = {
   logoWhite: "/assets/alpherg-logo-white.svg",
   /** 16:9 horizontal logo, dark for paper surfaces */
   logoDark: "/assets/alpherg-logo-dark.svg",
+  releaseUrl: "https://github.com/AlphergllnCc/MidiFrame/releases/latest",
+  licenseUrl: "https://creativecommons.org/licenses/by-nc-sa/4.0/",
   docs: {
     usage: "docs/AI_USAGE.md",
     spec: "docs/SPEC.md",

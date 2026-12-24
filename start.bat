@@ -13,6 +13,9 @@ if defined MIDI_STUDIO_PORT set "PORT=%MIDI_STUDIO_PORT%"
 set "OPEN_ARG=--open"
 if "%MIDI_STUDIO_NO_OPEN%"=="1" set "OPEN_ARG=--no-open"
 
+if not exist "dist\ui\server.js" goto :no_dist
+if not exist "dist\studio\index.html" goto :no_dist
+
 where node >nul 2>nul
 if errorlevel 1 goto :no_node
 where npm >nul 2>nul
@@ -21,8 +24,6 @@ if errorlevel 1 goto :no_node
 node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 20 ? 0 : 1)"
 if errorlevel 1 goto :no_node
 
-if not exist "dist\ui\server.js" goto :no_dist
-if not exist "dist\studio\index.html" goto :no_dist
 node scripts\doctor.mjs --deps-only
 if errorlevel 1 (
   type "prompts\first-run.txt"
@@ -35,6 +36,7 @@ if errorlevel 1 goto :server_failed
 
 echo [MidiFrame] Starting Spec Studio: http://127.0.0.1:%PORT%/
 echo [MidiFrame] Keep this window open; press Ctrl+C to stop.
+echo [MidiFrame] Latest downloads: https://github.com/AlphergllnCc/MidiFrame/releases/latest
 echo [MidiFrame] If the port is busy, check the URL printed below.
 node "%~dp0dist\ui\server.js" --port %PORT% %OPEN_ARG%
 if errorlevel 1 goto :server_failed

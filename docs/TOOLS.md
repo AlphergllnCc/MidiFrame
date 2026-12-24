@@ -288,7 +288,7 @@ if (!res.ok) throw new Error(`${res.code}: ${res.message}`);
 }
 ```
 
-`initialize` returns `serverInfo.name = "midi-breakdown-kit"`, `version = "0.3.0"`, tools capability, and instructions. `tools/list` returns all thirteen tools with `inputSchema` and `outputSchema` (both `type:"object"`). `tools/call` returns the envelope in `structuredContent` and text; protocol details over stdio (never logs on stdout). See `scripts/mcp-smoke.mjs` for a raw JSON-RPC transcript: `initialize → notifications/initialized → tools/list → tools/call`.
+`initialize` returns `serverInfo.name = "midi-breakdown-kit"`, `version = "0.3.1"`, tools capability, and instructions. `tools/list` returns all thirteen tools with `inputSchema` and `outputSchema` (both `type:"object"`). `tools/call` returns the envelope in `structuredContent` and text; protocol details over stdio (never logs on stdout). See `scripts/mcp-smoke.mjs` for a raw JSON-RPC transcript: `initialize → notifications/initialized → tools/list → tools/call`.
 
 ## Result validation
 

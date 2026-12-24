@@ -7,7 +7,7 @@
     "album": "Grid, ink, and one signal red",
     "copy": {
       "brand": "MIDI BREAKDOWN / SWISS 03",
-      "footer": "MIDI BREAKDOWN KIT · v0.1 · CC BY 4.0",
+      "footer": "MIDI BREAKDOWN KIT · v0.1 · CC BY-NC-SA 4.0",
       "footerRight": "SWISS GRID / 03",
       "lyricsLabel": "MARGINALIA",
       "nextLabel": "NEXT",
@@ -175,7 +175,7 @@
     "cover": {
       "enabled": true,
       "props": {
-        "kicker": "SWISS GRID STUDY — CC BY 4.0 / SYNTHETIC DEMO",
+        "kicker": "SWISS GRID STUDY — CC BY-NC-SA 4.0 / SYNTHETIC DEMO",
         "title": "八小节拆解",
         "artist": "Demo Synth Quartet",
         "album": "Grid, ink, and one signal red",
@@ -255,7 +255,7 @@
     "footer": {
       "enabled": true,
       "props": {
-        "left": "MIDI BREAKDOWN KIT · v0.1 · CC BY 4.0",
+        "left": "MIDI BREAKDOWN KIT · v0.1 · CC BY-NC-SA 4.0",
         "right": "SWISS GRID / 03"
       },
       "style": {}
@@ -263,15 +263,15 @@
     "endCard": {
       "enabled": true,
       "props": {
-        "kicker": "SWISS GRID — CC BY 4.0",
+        "kicker": "SWISS GRID — CC BY-NC-SA 4.0",
         "title": "网格也是参数。",
         "artist": "Demo Synth Quartet",
-        "album": "CC BY 4.0 Study No. 1",
+        "album": "CC BY-NC-SA 4.0 Study No. 1",
         "paragraphs": [
           "纸白、墨黑、信号红、无衬线黑体、每屏四小节。",
           "换一套 spec，还是同一个渲染器。"
         ],
-        "footer": "MIDI BREAKDOWN KIT · v0.1 · CC BY 4.0",
+        "footer": "MIDI BREAKDOWN KIT · v0.1 · CC BY-NC-SA 4.0",
         "logo": {
           "src": "logo-swiss.svg",
           "position": "bottom-left",

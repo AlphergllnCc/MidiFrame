@@ -302,3 +302,9 @@ option { background: #ffffff; color: var(--ink); }
 .asset-embed-grid { display:grid; gap:8px; }
 .asset-embed-grid label { display:grid; gap:4px; font:12px var(--sans); }
 .asset-embed-grid input[type=file] { font-size:11px; width:100%; max-width:100%; }
+
+/* Discoverable official release help without adding a competing header action. */
+.release-help { display:block; width:fit-content; margin:6px 0 4px; padding:6px 8px; border:1px solid var(--line-strong); text-decoration:none; font-weight:600; }
+.release-help:hover { border-color:var(--ink); background:var(--panel-2); text-decoration:underline; }
+.release-help-panel { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px; border:1px solid var(--line); font:12px/1.5 var(--sans); color:var(--muted); }
+.release-help-panel > div { flex:1 1 280px; }

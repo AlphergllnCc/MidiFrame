@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Build the two release archives for midi-breakdown-kit v0.3.0.
+ * Build the two release archives for the version in package.json.
  *
- *   1) midi-breakdown-kit-v0.3.0.zip
+ *   1) midi-breakdown-kit-v<VERSION>.zip
  *        Source pack: every tracked / non-ignored repo file (source, studio/,
  *        schemas, docs with the Studio screenshot, demo assets, scripts, CI…).
  *        No dist, node_modules, out, REPORT.md, .git or 4K media.
  *
- *   2) midi-breakdown-kit-v0.3.0-studio-win64.zip
+ *   2) midi-breakdown-kit-v<VERSION>-studio-win64.zip
  *        Windows Spec Studio pack: the same source + prebuilt dist/ (server,
  *        CLI, MCP, engine, built Studio web app) + 点我启动.bat / start.bat /
  *        点我先看.txt / START-HERE.txt.
@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PARENT = path.dirname(ROOT);
 const OUT = path.join(ROOT, "out");
-const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
+const { version: VERSION, license: LICENSE } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 const SOURCE_NAME = `midi-breakdown-kit-v${VERSION}`;
 const PORTABLE_NAME = `midi-breakdown-kit-v${VERSION}-studio-win64`;
 const SOURCE_ZIP = path.join(PARENT, `${SOURCE_NAME}.zip`);
@@ -122,6 +122,9 @@ const manifest = {
   format: "midi-breakdown-kit-studio-pack",
   app: "MidiFrame",
   version: VERSION,
+  license: LICENSE,
+  licenseScope: "Original MidiFrame material in this release; third-party licenses and existing grants for earlier versions are unchanged.",
+  releasePage: "https://github.com/AlphergllnCc/MidiFrame/releases/tag/v" + VERSION,
   sourceCommit: commit,
   builtAt: new Date().toISOString(),
   platform: "win32-x64",

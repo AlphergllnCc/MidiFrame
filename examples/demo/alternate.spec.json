@@ -175,12 +175,12 @@
         "kicker": "ALT SPEC — WARM PAPER",
         "title": "同一份 MIDI。",
         "artist": "Demo Synth Quartet",
-        "album": "CC BY 4.0 Study No. 1",
+        "album": "CC BY-NC-SA 4.0 Study No. 1",
         "paragraphs": [
           "只改了 spec：主题色、字体、列宽、居中封面、每屏两小节、粒子关闭。",
           "组件一行没动。"
         ],
-        "footer": "MIDI BREAKDOWN KIT · v0.1 · CC BY 4.0",
+        "footer": "MIDI BREAKDOWN KIT · v0.1 · CC BY-NC-SA 4.0",
         "logo": { "src": "logo-alt.svg", "position": "bottom-left", "width": 72 },
         "background": {
           "image": null,

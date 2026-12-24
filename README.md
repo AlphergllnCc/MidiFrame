@@ -8,13 +8,21 @@
 
 [Quick start](#30-second-quick-start) · [MCP setup](#mcp-server) · [AI usage loop](docs/AI_USAGE.md) · [Agent skills](skills/README.md) · [Spec reference](docs/SPEC.md) · [Tools reference](docs/TOOLS.md)
 
-> **Windows portable pack (`midi-breakdown-kit-v0.3.0-studio-win64.zip`)**: unzipping does **not** run anything. After unzipping, double-click **`点我启动.bat`** in the root folder (ASCII alias: `start.bat`, same logic). First run needs Node.js ≥ 20 and network access (it installs dependencies; the first render downloads Chrome Headless Shell). It opens `http://127.0.0.1:4399/` in your default browser. `点我先看.txt` is a one-glance note; if Node/npm is missing or startup fails, the console window stays open with the reason.
+## Download v0.3.1
+
+- **[Windows Studio ZIP](https://github.com/AlphergllnCc/MidiFrame/releases/download/v0.3.1/midi-breakdown-kit-v0.3.1-studio-win64.zip)** — recommended for Windows users; prebuilt Studio + source.
+- [Source ZIP](https://github.com/AlphergllnCc/MidiFrame/releases/download/v0.3.1/midi-breakdown-kit-v0.3.1.zip) — source checkout, for developers.
+- [Latest release](https://github.com/AlphergllnCc/MidiFrame/releases/latest) — find the newest version and assets.
+
+**Windows quick start:** install [Node.js 20 or newer](https://nodejs.org/), unzip the Windows ZIP into a writable folder, then double-click `start.bat` (or `点我启动.bat`). First launch needs network access to install dependencies; first render downloads Chrome Headless Shell. Studio opens in your browser at `http://127.0.0.1:4399/` (or the next free port). Unzipping alone does not start anything. Node, npm, Chrome and FFmpeg are not bundled.
+
+v0.3.1 is **source-available under CC BY-NC-SA 4.0**. Earlier releases retain their original CC BY 4.0 grants. See [License](#licence).
 
 ## New in v0.3.0
 
 - **Start from source.** Run `npm ci`, `npm run studio:build`, then `npm run doctor`. Start the built application with `node dist/ui/server.js --open`. Install ffmpeg for audio muxing and ffprobe for video inspection. Check both with `npm run doctor -- --media`.
 - **Edit a song.** Use waveform playback, beat snapping, loop points and sync anchors. Save a local project ZIP to carry your edits and assets between computers. See the [editor guide](docs/EDITOR.md).
-- **Work with long scores.** Set `out` and `summaryOnly` on `parse_midi`. Pass the resulting `songPath` to `get_song_summary`, `get_song_range` and render tools. Apply edits with `patch_spec` and review multiple frames with `render_contact_sheet`. See [tool examples](docs/TOOLS.md).
+- **Work with long scores.** Set `summaryOnly:true` on `parse_midi` (`out` is optional). Pass the resulting `songPath` to `get_song_summary`, `get_song_range` and render tools. Apply edits with `patch_spec` and review multiple frames with `render_contact_sheet`. See [tool examples](docs/TOOLS.md).
 - **Direct the performance.** Use optional [effects](docs/SPEC.md) for narration focus, ensemble hits, velocity feedback, shots and timed chord labels. Review stills and the preview with the user. The host handles approval for unattended CLI and MCP calls.
 
 ## Use it with an agent (30 seconds)
@@ -64,7 +72,7 @@ Check `ok` first; read payload fields only when `ok === true`. Tool arguments an
 | **CLI** | Machine transport only: JSON file / positional args / stdin, **exactly one JSON line on stdout**, logs and diagnostics on stderr, exit `0`/`1`. |
 | **Renderer** | Real Remotion 4 (`@remotion/renderer`: `bundle` → `selectComposition` → `renderStill` / `renderMedia`), ffmpeg mux for optional audio, ffprobe for facts. |
 | **Blocks** | `cover`, `header`, `midiRoll`, `lyrics`, `footer`, `endCard`, `overlay`, `narration`; plus `registerBlock(name, component)` and unknown-block pass-through. |
-| **Demo** | 8 bars of self-generated demo MIDI (CC BY 4.0), green spec and a deliberately different warm serif alternate spec. No third-party song, audio, artwork or lyrics. |
+| **Demo** | 8 bars of self-generated demo MIDI (see licence), green spec and a deliberately different warm serif alternate spec. No third-party song, audio, artwork or lyrics. |
 | **Spec Studio** | Local single-user workbench (`npm run studio`) in the white Swiss look (white chrome, hairline rules, black ink, Helvetica system type; only the preview stage stays dark): drag-in MIDI → live `@remotion/player` preview → schema-driven form for theme, layout/rules and block props → **解说词 / narration editor on the film timeline** → export spec → agent handoff panel → render cover/still, preview 1080p, and confirmation-gated 4K. Screenshots: [docs/ui-spec-studio.png](docs/ui-spec-studio.png), [narration editor](docs/ui-narration-editor.png), [agent panel](docs/ui-spec-studio-agent.png). |
 | **Agent skills** | `skills/` — YAML-frontmatter skills for host agents: `midi-breakdown` (workflow, preview→4K gate, delivery), `spec-design` (theme/layout/blocks/rules), `qa-checklist` (still/preview/4K sign-off), `narration-editor` (user-authored narration cues, global time base, no invention). Add `skills/` to your host's skill directory or paste a `SKILL.md`; see [skills/README.md](skills/README.md). |
 
@@ -79,7 +87,7 @@ npm run demo:alternate     # same MIDI, alternate theme/layout → alternate.png
 npm run verify             # reproducible acceptance report → out/verify-report.json
 npm test                   # node:test suite (schema, spec merge, parser, CLI, MCP, inspect)
 npm run studio             # build + launch Spec Studio → http://127.0.0.1:4173/
-npm run ui:smoke           # browser smoke (24 checks): columns, seek/play, live edits, agent panel + workflow, narration editor, profile gate, skills, real still + cover render
+npm run ui:smoke           # browser smoke (25 checks): download link, columns, seek/play, live edits, agent panel + workflow, narration editor, profile gate, skills, real still + cover render
 ```
 
 `npm run demo` writes:
@@ -112,12 +120,12 @@ Spec Studio is a **local, single-user** workbench served by Node on `127.0.0.1` 
 ```bash
 npm run studio        # npm install → build server + studio → open http://127.0.0.1:4173/
 npm run studio:build  # build only (dist/ui/server.js + dist/studio/)
-npm run ui:smoke      # Playwright (24 checks): columns, seek/play, live edits, agent panel + workflow, narration editor + real still with cue text, 4K confirmation gate (mock requests), skills files, real cover render
+npm run ui:smoke      # Playwright (25 checks): download link, columns, seek/play, live edits, agent panel + workflow, narration editor + real still with cue text, 4K confirmation gate (mock requests), skills files, real cover render
 ```
 
 `MIDI_STUDIO_PORT=4173` changes the port (`npm run studio` defaults to 4173; the Windows launcher starts on 4399 and advances if busy); `MIDI_STUDIO_NO_OPEN=1` prevents auto-opening a browser. The UI smoke needs the Chrome Headless Shell that Remotion downloads on the first render (or `CHROME_PATH`). **Scope:** the schema form covers theme, layout/rules and block props; motion, output and arbitrary custom tokens are editable through the JSON tab. Supported audio formats can now be auditioned alongside the preview; use offset/anchors, waveform seeking, snapping and A/B looping to align a recording. Drafts are browser-local and project ZIPs are the portable backup. See [the editor guide](docs/EDITOR.md). The fast smoke clicks **render still** (with a narration cue visible) and **render cover** for real (Remotion → PNG); for video it intercepts `/api/render` to assert the confirmation gate and the exact `profile` sent (`final` only after confirm, otherwise `preview`). The editor smoke exercises the editing and project workflows with the bundled demo. Film rendering is covered by `npm run demo` (674 frames, 22.47 s, preview 1080p); see the historical 4K sample below.
 
-**From the Windows pack (`midi-breakdown-kit-v0.3.0-studio-win64.zip`):** install Node.js ≥ 20, unzip anywhere writable (unzipping runs nothing), then double-click **`点我启动.bat`** in the root folder (or the ASCII alias `start.bat` — same content). On first launch it runs `npm install --omit=dev --no-audit --no-fund` (runtime dependencies only, network needed), starts the prebuilt Studio and opens `http://127.0.0.1:4399/` in your default browser (if that port is busy the server advances to the next free port and prints the URL). If Node/npm is missing, the window explains how to install Node ≥ 20 and pauses; install or server failures also pause with the error visible. `点我先看.txt` is a one-glance note and `START-HERE.txt` gives the detailed steps. The pack includes full source and prebuilt `dist/`, but **no `node_modules`, Node runtime, Chrome or ffmpeg**; for `npm run demo`, `npm run verify`, `npm run ui:smoke` or source builds run a full `npm install` first.
+**From the Windows pack (`midi-breakdown-kit-v0.3.1-studio-win64.zip`):** install Node.js ≥ 20, unzip anywhere writable (unzipping runs nothing), then double-click **`点我启动.bat`** in the root folder (or the ASCII alias `start.bat` — same content). On first launch it runs `npm install --omit=dev --no-audit --no-fund` (runtime dependencies only, network needed), starts the prebuilt Studio and opens `http://127.0.0.1:4399/` in your default browser (if that port is busy the server advances to the next free port and prints the URL). If Node/npm is missing, the window explains how to install Node ≥ 20 and pauses; install or server failures also pause with the error visible. `点我先看.txt` is a one-glance note and `START-HERE.txt` gives the detailed steps. The pack includes full source and prebuilt `dist/`, but **no `node_modules`, Node runtime, Chrome or ffmpeg**; for `npm run demo`, `npm run verify`, `npm run ui:smoke` or source builds run a full `npm install` first.
 
 ## Delivery profiles: preview 1080 and final 4K (gated)
 
@@ -251,13 +259,13 @@ See **[docs/SPEC.md](docs/SPEC.md)** for all theme tokens, layout fields, block 
 
 ## The demo
 
-The bundled demo is **100% synthetic and original, released under CC BY 4.0**: the existing `examples/demo/demo-music.mid` fixture has 8 bars / 104 BPM / 4/4 and five GM tracks (lead square, synth bass, electric piano, string pad, GM drum channel 9). It contains no real song, no audio, no album art, no third-party logo and no borrowed lyrics. Copy lives in `examples/demo/spec.json` / `meta.json`.
+The bundled demo is **100% synthetic and original**: the existing `examples/demo/demo-music.mid` fixture has 8 bars / 104 BPM / 4/4 and five GM tracks (lead square, synth bass, electric piano, string pad, GM drum channel 9). It contains no real song, no audio, no album art, no third-party logo and no borrowed lyrics. Copy lives in `examples/demo/spec.json` / `meta.json`.
 
 - `examples/demo/spec.json` — deep green + lime, left-aligned cover with concentric-ring artwork, 3 bars per screen.
 - `examples/demo/alternate.spec.json` — warm paper + terracotta, centered serif cover, logo bottom-left, 2 bars per screen, footer disabled, particles disabled, no lyric translation. **Same components, same MIDI, entirely different look.**
 - `examples/demo/swiss.spec.json` — third preset used by Spec Studio: paper white, ink black, one signal red, Arial-style display type, 4 bars per screen, no card shadows, `labelStrategy: top`.
-- `examples/demo/logo.svg`, `logo-alt.svg`, `cover-bg.svg` are original demo assets (CC BY 4.0) and are referenced from the spec, never hard-coded in components.
-- `examples/demo/logo-swiss.svg` is the original logo for the Swiss preset (CC BY 4.0).
+- `examples/demo/logo.svg`, `logo-alt.svg`, `cover-bg.svg` are original demo assets and are referenced from the spec, never hard-coded in components.
+- `examples/demo/logo-swiss.svg` is the original logo for the Swiss preset.
 
 `npm run verify` renders nothing new: it checks the already-built demo, runs the CLI and MCP smoke, validates schemas with Ajv, compares PNGs pixel-by-pixel, scans `src/` for banned terms and hard-coded hex colours (only `src/spec/defaults.ts` may hold default colour literals), and scans release text files for local usernames/absolute paths. It writes `out/verify-report.json`.
 
@@ -287,7 +295,7 @@ midi-breakdown-kit/
 │  ├─ src/white.css    white-Swiss layer: white chrome, black ink, Helvetica, square controls
 │  └─ README.md        structure + how to change colours, logo, copy, fields
 ├─ schemas/        spec / tool-input / tool-output JSON Schemas (draft 2020-12)
-├─ examples/demo/  CC BY 4.0 demo MIDI + meta + song + three specs + original SVG assets
+├─ examples/demo/  original demo MIDI + meta + song + three specs + original SVG assets
 ├─ scripts/        generate-demo, demo, alternate, verify, mcp-smoke, ui-smoke, build-portable
 ├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md · ui-spec-studio-swiss.png · ui-spec-studio-agent.png · ui-narration-editor.png · ui-narration-still.png
 ├─ skills/         host-agent skills: midi-breakdown · spec-design · qa-checklist · narration-editor (+ README)
@@ -307,16 +315,26 @@ midi-breakdown-kit/
 - **Lyrics are not aligned automatically.** `parse_midi` does not run speech recognition or forced alignment. `lyrics` comes from `meta.json` timestamps (or is absent). Sections come only from MIDI markers or `meta.json`; nothing is fabricated.
 - Motion and focus cues are optional. See the [spec reference](docs/SPEC.md).
 - The 16:9 demo (1920×1080) is the acceptance target; other aspect ratios are driven by `layout.width/height` + `layout.cover`/`layout.endCard` and are not covered by automated visual tests.
-- Remotion uses its own **Remotion License** (source-available; outside this repository's CC BY 4.0 licence) — see [NOTICE.md](NOTICE.md) and review it for your use (free for individuals/small teams; companies may need a licence). All original code and demo assets are under **CC BY 4.0**.
+- Remotion uses its own **Remotion License** (source-available; outside this repository's CC BY-NC-SA 4.0 licence) — see [NOTICE.md](NOTICE.md) and review it for your use (free for individuals/small teams; companies may need a licence).
 
 ## Licence
 
-Original code, documentation, demo MIDI, demo copy, SVG artwork, design specs and generated demo renders: **CC BY 4.0** — Creative Commons Attribution 4.0 International (see [LICENSE](LICENSE); <https://creativecommons.org/licenses/by/4.0/>). Third-party components remain under their own licences (Remotion uses the Remotion License, which is outside CC BY 4.0): see [NOTICE.md](NOTICE.md).
+From **v0.3.1**, project-owned original material in this release is offered under
+**Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0; SPDX: CC-BY-NC-SA-4.0)**.
+See [LICENSE](LICENSE), the [deed](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+and [legal code](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.en).
+Noncommercial copying and adaptation are allowed under its terms; retain attribution,
+mark changes, and use the required share-alike license when distributing adaptations.
+This is source-available, not OSI-approved open source.
 
-**Attribution:** when you share or adapt this work, keep the credit **"Alpherg / MidiFrame"**, link to this repository (<https://github.com/AlphergllnCc/MidiFrame>) and the licence (<https://creativecommons.org/licenses/by/4.0/>), and indicate if changes were made. Suggested format:
+**Previously granted rights:** versions v0.3.0 and earlier were released under CC BY 4.0
+(<https://creativecommons.org/licenses/by/4.0/>), and those grants remain effective,
+including for previously published unchanged material. This is a forward-only change.
+Third-party components remain under their own terms; see [NOTICE.md](NOTICE.md).
+User-supplied music and assets are not licensed by this project.
+
+Suggested attribution for v0.3.1+:
 
 ```text
-midi-breakdown-kit / MidiFrame by Alpherg — https://github.com/AlphergllnCc/MidiFrame — licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+MidiFrame by Alpherg — https://github.com/AlphergllnCc/MidiFrame — CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)
 ```
-
-Everything under `examples/demo/` (MIDI, copy, SVG artwork, specs) is licensed under the same **CC BY 4.0** as the rest of the repository.

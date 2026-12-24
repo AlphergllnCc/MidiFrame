@@ -770,10 +770,13 @@ export default function App() {
               <input id="audioInput" data-testid="audio-input" className="visually-hidden" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" onChange={onFileInput("audio")} />
               <input id="metaInput" data-testid="meta-input" className="visually-hidden" type="file" accept=".json,application/json" onChange={onFileInput("meta")} />
               <button type="button" className="demo-link" id="demoLoad" onClick={loadDemo}>
-                没带文件？载入 Demo 素材（CC BY 4.0 自生成）→
+                没带文件？载入自制 Demo 素材 →
               </button>
             </div>
 
+            <a className="demo-link release-help" id="releaseDownload" href={STUDIO_BRAND.releaseUrl} target="_blank" rel="noreferrer">
+              下载 / 更新 MidiFrame ↗
+            </a>
             <div className="file-chips">
               {midiInfo ? (
                 <span className="chip chip-midi" title="当前 SongData 来源">
@@ -1222,6 +1225,10 @@ export default function App() {
             <p className="modal-lead">
               Studio 只是给人看的预览 / 调参台；真正干活的是<b>宿主 Agent</b>。把下面任一方式交给它，让它自己读 Spec、跑渲染 —— <b>MCP 最推荐</b>；不接 MCP 也能用 CLI / API。
             </p>
+            <div className="release-help-panel">
+              <a className="btn soft" href={STUDIO_BRAND.releaseUrl} target="_blank" rel="noreferrer">最新版下载 ↗</a>
+              <div>不需要 Git：打开下载页，在 Assets 下选择文件名以 studio-win64.zip 结尾的文件（不是 Source code），完整解压，安装 Node.js 20 或更新版本，再双击「点我启动.bat」。</div>
+            </div>
             <div className="agent-workflow" id="agentWorkflow" data-testid="agent-workflow">
               <div className="agent-workflow-head">
                 <b>Agent 工作流 · 硬门禁</b>
@@ -1333,7 +1340,7 @@ export default function App() {
               </ol>
             </section>
             <p className="modal-fine">
-              诚实范围：Player 可实时预览，但封面 / 静帧 / MP4 仍需后端 Remotion 渲染（MP4 按钮已接线，快速 smoke 只真实点封面）；音频混流、4:3 / 竖屏版式、自定义 block / 字体未做自动验收；Remotion 使用自己的许可，不是 CC BY 4.0；示例素材为自生成合成 MIDI（CC BY 4.0），不含真实歌曲。
+              Player 可实时预览，封面 / 静帧 / MP4 仍由后端 Remotion 渲染。示例素材为项目自制 MIDI，不含真实歌曲。自 v0.3.1 起，本项目自有内容采用 <a href={STUDIO_BRAND.licenseUrl} target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>（署名、非商业性使用、相同方式共享）；已发布旧版本的许可保持不变。Remotion 等第三方组件继续使用各自许可证。
             </p>
           </div>
         </div>

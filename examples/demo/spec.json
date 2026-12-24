@@ -4,11 +4,11 @@
     "id": "demo-eight-bars",
     "title": "八小节拆解",
     "artist": "Demo Synth Quartet",
-    "album": "CC BY 4.0 Study No. 1",
+    "album": "CC BY-NC-SA 4.0 Study No. 1",
     "copy": {
       "brand": "MIDI BREAKDOWN / DEMO 01",
       "footer": "MIDI BREAKDOWN KIT · v0.1",
-      "footerRight": "CC BY 4.0 · SYNTHETIC DEMO",
+      "footerRight": "CC BY-NC-SA 4.0 · SYNTHETIC DEMO",
       "instrumentalNote": "Instrumental",
       "lyricsLabel": "SCORE NOTES",
       "nextLabel": "NEXT",
@@ -109,7 +109,7 @@
     "cover": {
       "enabled": true,
       "props": {
-        "kicker": "CC BY 4.0 STUDY No. 1 — SYNTHETIC DEMO",
+        "kicker": "CC BY-NC-SA 4.0 STUDY No. 1 — SYNTHETIC DEMO",
         "title": "八小节拆解",
         "artist": "Demo Synth Quartet",
         "album": "A short study in green",
@@ -169,7 +169,7 @@
     },
     "footer": {
       "enabled": true,
-      "props": { "left": "MIDI BREAKDOWN KIT · v0.1", "right": "CC BY 4.0 · SYNTHETIC DEMO" },
+      "props": { "left": "MIDI BREAKDOWN KIT · v0.1", "right": "CC BY-NC-SA 4.0 · SYNTHETIC DEMO" },
       "style": {}
     },
     "endCard": {
@@ -178,12 +178,12 @@
         "kicker": "END CARD — ALSO JUST A SPEC",
         "title": "换一份 spec。",
         "artist": "Demo Synth Quartet",
-        "album": "CC BY 4.0 Study No. 1",
+        "album": "CC BY-NC-SA 4.0 Study No. 1",
         "paragraphs": [
           "配色、字体、版式、文案、封面、动效与渲染参数，全部经接口交给 AI。",
           "alternate.spec.json 用同一套组件换出另一套画面。"
         ],
-        "footer": "MIDI BREAKDOWN KIT · v0.1 · CC BY 4.0",
+        "footer": "MIDI BREAKDOWN KIT · v0.1 · CC BY-NC-SA 4.0",
         "logo": { "src": "logo.svg", "position": "bottom-right", "width": 72 },
         "background": {
           "image": null,

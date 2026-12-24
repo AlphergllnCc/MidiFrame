@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generates the CC BY 4.0 synthetic demo material for midi-breakdown-kit.
+ * Generates the CC BY-NC-SA 4.0 synthetic demo material for midi-breakdown-kit.
  * Everything here is authored from scratch: no real song, no samples, no third-party media.
  * Outputs: examples/demo/demo-music.mid and examples/demo/meta.json.
  * Run `npm run demo` to also parse the MIDI and render cover/still/video.
@@ -143,7 +143,7 @@ fs.writeFileSync(path.join(DEMO, "demo-music.mid"), Buffer.from(bytes));
 const meta = {
   title: "Eight-Bar Study in C",
   artist: "Demo Synth Quartet",
-  album: "CC BY 4.0 Study No. 1",
+  album: "CC BY-NC-SA 4.0 Study No. 1",
   sections: [
     // Section bar ranges are zero-based and inclusive, matching SongData.sections.
     { label: "A · OPEN", startBar: 0, endBar: 3 },

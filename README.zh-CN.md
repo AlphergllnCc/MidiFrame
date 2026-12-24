@@ -11,7 +11,15 @@
 
 [30 秒快速上手](#30-秒快速上手) · [MCP 配置](#mcp-server-配置) · [AI 调用指南](docs/AI_USAGE.md) · [Agent Skills](skills/README.md) · [Spec 规范文档](docs/SPEC.md) · [工具文档](docs/TOOLS.md)
 
-> **Windows 便携包（`midi-breakdown-kit-v0.3.0-studio-win64.zip`）**：解压 zip **不会**自动运行任何程序；解压后请双击根目录的 **`点我启动.bat`**（兼容名 `start.bat`，两者逻辑相同）。首次需要 Node.js ≥ 20 并联网（自动安装依赖；首次渲染下载 Chrome Headless Shell）。启动后自动打开 `http://127.0.0.1:4399/`。同目录的 `点我先看.txt` 是一句话说明；如果缺 Node 或启动失败，黑色窗口会停住显示原因。
+## 下载 v0.3.1
+
+- **[Windows Studio 便携包（ZIP）](https://github.com/AlphergllnCc/MidiFrame/releases/download/v0.3.1/midi-breakdown-kit-v0.3.1-studio-win64.zip)**：推荐普通 Windows 用户，包含预编译 Studio 与源码。
+- [源码压缩包（ZIP）](https://github.com/AlphergllnCc/MidiFrame/releases/download/v0.3.1/midi-breakdown-kit-v0.3.1.zip)：适合开发者。
+- [最新版本发布页](https://github.com/AlphergllnCc/MidiFrame/releases/latest)：查看后续版本及下载文件。
+
+**Windows 快速启动：** 安装 [Node.js 20 或以上版本](https://nodejs.org/)，将 Windows 便携包解压到可写目录，双击 `start.bat`（或 `点我启动.bat`）。首次启动需要联网安装依赖，首次渲染会下载 Chrome Headless Shell。浏览器将打开 `http://127.0.0.1:4399/`（若端口占用则使用下一个可用端口）。仅解压不会运行程序。包内不含 Node、npm、Chrome、FFmpeg。
+
+v0.3.1 采用 **CC BY-NC-SA 4.0 源码可用、非商业性、相同方式共享许可**；旧版 CC BY 4.0 已授予的权利不受影响，详见 [许可](#license)。
 
 ## v0.3.0 上手
 
@@ -45,7 +53,7 @@
 | **CLI（机器通信）** | 仅用于自动化调用：**stdout 永远只输出一行 JSON**，日志与报错走 stderr，退出码为 `0`/`1`。 |
 | **渲染引擎** | 基于 **Remotion 4**（`bundle` → `selectComposition` → `renderStill` / `renderMedia`），可选 `ffmpeg` 混流音频、`ffprobe` 读取媒体信息。 |
 | **内置区块（Blocks）** | `cover`、`header`、`midiRoll`、`lyrics`、`footer`、`endCard`、`overlay`、`narration`；支持 `registerBlock(name, component)` 扩展自定义区块。 |
-| **自带 Demo** | 包含 8 小节原创合成的 CC BY 4.0 MIDI、默认深绿配色方案，以及一套完全不同的暖纸衬线配色方案，不含任何第三方歌曲、音频、图片或歌词。 |
+| **自带 Demo** | 包含 8 小节原创合成 MIDI、默认深绿配色方案，以及一套完全不同的暖纸衬线配色方案，不含任何第三方歌曲、音频、图片或歌词。 |
 | **Spec Studio** | 本地单用户工作台（`npm run studio`），白底瑞士国际主义视觉（白色外壳、发丝边、黑色正文、Helvetica 系统字体；只有预览舞台保留深色）：拖入 MIDI → `@remotion/player` 实时预览 → schema 驱动表单编辑主题、布局/规则与区块 props → **解说词编辑器（成片时间轴）** → 导出 spec → Agent 交接面板 → 渲染封面/静帧、预览 1080 与带确认门禁的 4K。截图：[docs/ui-spec-studio.png](docs/ui-spec-studio.png)、[解说词编辑器](docs/ui-narration-editor.png)、[Agent 面板](docs/ui-spec-studio-agent.png)。 |
 | **Agent Skills** | `skills/` 提供带 YAML frontmatter 的宿主 Agent 技能：`midi-breakdown`（工作流、预览→4K 门禁、交付）、`spec-design`（配色/版式/区块/规则）、`qa-checklist`（静帧/预览/4K 验收清单）、`narration-editor`（用户解说词 cue、全局时间基准、禁止编造）。把 `skills/` 放进宿主的 skill 目录，或把某个 `SKILL.md` 贴进 system prompt；见 [skills/README.md](skills/README.md)。 |
 
@@ -132,12 +140,12 @@ Spec Studio 是跑在本机 `127.0.0.1` 上的**单用户**工作台（不上云
 ```bash
 npm run studio        # npm install → 构建 server + studio → 打开 http://127.0.0.1:4173/
 npm run studio:build  # 只构建 dist/ui/server.js + dist/studio/
-npm run ui:smoke      # Playwright 冒烟（24 项）：三栏、拖动/播放、实时编辑、Agent 面板 + 工作流、解说词编辑 + 带 cue 的真实静帧、4K 确认门禁（mock 请求）、skills 文件、真实封面渲染
+npm run ui:smoke      # Playwright 冒烟（25 项）：下载入口、三栏、拖动/播放、实时编辑、Agent 面板 + 工作流、解说词编辑 + 带 cue 的真实静帧、4K 确认门禁（mock 请求）、skills 文件、真实封面渲染
 ```
 
 `MIDI_STUDIO_PORT=4173` 可换端口（`npm run studio` 默认 4173；Windows 启动器用 4399，被占用则顺延）；`MIDI_STUDIO_NO_OPEN=1` 阻止自动开浏览器。UI 冒烟需要 Remotion 首次渲染下载的 Chrome Headless Shell（或 `CHROME_PATH`）。**功能范围：** 表单覆盖主题、布局/规则与区块 props；动效、输出与任意自定义 token 用 JSON 标签页编辑。预览可同时试听浏览器支持的音频，使用波形定位、偏移、对齐锚点、吸附与 A/B 循环校时；草稿保存在当前浏览器，跨设备请导出工程 ZIP。见[编辑工作台指南](docs/EDITOR.md)。快速冒烟会真的点击**渲染静帧**（带解说词 cue 可见）与**渲染封面**（Remotion → PNG）；视频按钮则在冒烟里拦截 `/api/render`，断言确认门禁与请求里准确的 `profile`（确认后才 `final`，否则 `preview`）。编辑器冒烟覆盖内置 Demo 的编辑、保存与恢复流程。成片渲染由 `npm run demo` 实测（674 帧、22.47 秒、1080 预览）；4K 档位见下方历史实测样本。
 
-**从 Windows 便携包（`midi-breakdown-kit-v0.3.0-studio-win64.zip`）启动：** 先装 Node.js ≥ 20，解压到可写目录（解压本身不会运行任何东西），双击根目录的 **`点我启动.bat`**（或兼容名 `start.bat`，内容相同）。首次启动会执行 `npm install --omit=dev --no-audit --no-fund`（只装运行时依赖，需要联网），随后启动预构建的 Studio，自动打开默认浏览器并访问 `http://127.0.0.1:4399/`（若端口被占用会自动顺延，以窗口打印的 URL 为准）。缺 Node/npm 时窗口会明确提示安装 Node ≥ 20 并 `pause`；安装依赖或服务异常时窗口也会停住保留报错。`点我先看.txt` 是一句话说明，`START-HERE.txt` 是详细速览。包内带完整源码与预构建 `dist/`，但**不含 `node_modules`、Node 运行时、Chrome、ffmpeg**；要跑 `npm run demo`、`npm run verify`、`npm run ui:smoke` 或从源码构建，请先执行完整 `npm install`。
+**从 Windows 便携包（`midi-breakdown-kit-v0.3.1-studio-win64.zip`）启动：** 先装 Node.js ≥ 20，解压到可写目录（解压本身不会运行任何东西），双击根目录的 **`点我启动.bat`**（或兼容名 `start.bat`，内容相同）。首次启动会执行 `npm install --omit=dev --no-audit --no-fund`（只装运行时依赖，需要联网），随后启动预构建的 Studio，自动打开默认浏览器并访问 `http://127.0.0.1:4399/`（若端口被占用会自动顺延，以窗口打印的 URL 为准）。缺 Node/npm 时窗口会明确提示安装 Node ≥ 20 并 `pause`；安装依赖或服务异常时窗口也会停住保留报错。`点我先看.txt` 是一句话说明，`START-HERE.txt` 是详细速览。包内带完整源码与预构建 `dist/`，但**不含 `node_modules`、Node 运行时、Chrome、ffmpeg**；要跑 `npm run demo`、`npm run verify`、`npm run ui:smoke` 或从源码构建，请先执行完整 `npm install`。
 
 ## 30 秒快速上手
 
@@ -305,13 +313,13 @@ registerBlock("myBadge", ({ blockProps, blockStyle, theme }) => (
 
 ## Demo 说明
 
-随包 Demo **100% 合成、原创，采用 CC BY 4.0**：现有的 `examples/demo/demo-music.mid` 含 8 小节 / 104 BPM / 4/4，五条 GM 轨道分别是 lead square、synth bass、electric piano、string pad 与 GM 鼓通道 9。不含任何真实歌曲、音频、专辑封面、第三方 logo 或借用歌词；文案都在 `examples/demo/spec.json` 与 `examples/demo/meta.json`。
+随包 Demo **100% 合成、原创**：现有的 `examples/demo/demo-music.mid` 含 8 小节 / 104 BPM / 4/4，五条 GM 轨道分别是 lead square、synth bass、electric piano、string pad 与 GM 鼓通道 9。不含任何真实歌曲、音频、专辑封面、第三方 logo 或借用歌词；文案都在 `examples/demo/spec.json` 与 `examples/demo/meta.json`。
 
 - [examples/demo/spec.json](examples/demo/spec.json)：深绿 + 荧光青柠、左对齐封面、同心环封面图、每屏 3 小节。
 - [examples/demo/alternate.spec.json](examples/demo/alternate.spec.json)：暖纸 + 陶土色、居中衬线封面、logo 左下、每屏 2 小节、页脚关闭、粒子关闭、无歌词译文。**同一套组件、同一份 MIDI，完全不同的观感。**
 - [examples/demo/swiss.spec.json](examples/demo/swiss.spec.json)：Spec Studio 的第三套预设——纸白、墨黑、一点信号红、Arial 风格标题字、每屏 4 小节、无卡片阴影、`labelStrategy: top`。
-- [examples/demo/logo.svg](examples/demo/logo.svg)、[examples/demo/logo-alt.svg](examples/demo/logo-alt.svg)、[examples/demo/cover-bg.svg](examples/demo/cover-bg.svg) 是原创 demo 素材（CC BY 4.0），由 spec 引用，绝不在组件里写死。
-- [examples/demo/logo-swiss.svg](examples/demo/logo-swiss.svg) 是瑞士预设的原创 logo（CC BY 4.0）。
+- [examples/demo/logo.svg](examples/demo/logo.svg)、[examples/demo/logo-alt.svg](examples/demo/logo-alt.svg)、[examples/demo/cover-bg.svg](examples/demo/cover-bg.svg) 是原创 demo 素材，由 spec 引用，绝不在组件里写死。
+- [examples/demo/logo-swiss.svg](examples/demo/logo-swiss.svg) 是瑞士预设的原创 logo。
 
 `npm run verify` 不重新渲染：它检查已构建的 demo、跑 CLI 与 MCP smoke、用 Ajv 验 schema、逐像素对比 PNG、扫描 `src/` 的禁用词与硬编码 hex 色值（只允许 `src/spec/defaults.ts` 出现默认色值），并扫描发布文本里的本机用户名 / 绝对路径，结果写入 `out/verify-report.json`。
 
@@ -341,7 +349,7 @@ midi-breakdown-kit/
 │  ├─ src/white.css    白底瑞士主题层：白底外壳、黑墨、Helvetica、方角控件
 │  └─ README.md        目录结构 + 改颜色/logo/文案/字段的说明
 ├─ schemas/        spec / tool-input / tool-output JSON Schema（draft 2020-12）
-├─ examples/demo/  合成 MIDI、meta、song、三套 spec、原创 SVG 素材（CC BY 4.0）
+├─ examples/demo/  合成 MIDI、meta、song、三套 spec、原创 SVG 素材
 ├─ scripts/        generate-demo、demo、alternate、verify、mcp-smoke、ui-smoke、build-portable
 ├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md · ui-spec-studio-swiss.png · ui-spec-studio-agent.png · ui-narration-editor.png · ui-narration-still.png
 ├─ skills/         宿主 Agent 技能：midi-breakdown · spec-design · qa-checklist · narration-editor（+ README）
@@ -352,7 +360,7 @@ midi-breakdown-kit/
 ├─ prompts/        控制台中文提示（UTF-8；纯 ASCII 的 点我启动.bat 用 type 输出，避免 cmd 中文乱码）
 ├─ .github/workflows/ci.yml
 ├─ README.md / README.zh-CN.md
-└─ LICENSE（CC BY 4.0） / NOTICE.md
+└─ LICENSE（CC BY-NC-SA 4.0） / NOTICE.md
 ```
 
 ## 诚实范围
@@ -363,20 +371,23 @@ midi-breakdown-kit/
 - **歌词不会自动对齐。** `parse_midi` 不做语音识别或强制对齐；`lyrics` 只来自 `meta.json` 里的时间戳（没有就缺省）。段落只来自 MIDI marker 或 `meta.json`，不编造。
 - 可选效果使用逐帧计算，配置见 [Spec 文档](docs/SPEC.md)。
 - **其他画幅未 e2e。** 16:9 的 1920×1080 demo 是自动验收目标；其他画幅由 `layout.width` / `layout.height` 与 `layout.cover` / `layout.endCard` 驱动，未纳入自动视觉测试。
-- **Remotion 使用自己的许可（Remotion License，source-available）。** 它不属于本仓库的 CC BY 4.0 许可范围，个人 / 小团队免费，公司可能需要商业许可，详见 [NOTICE.md](NOTICE.md)。
+- **Remotion 使用自己的许可（Remotion License，source-available）。** 它不属于本仓库的 CC BY-NC-SA 4.0 许可范围，个人 / 小团队免费，公司可能需要商业许可，详见 [NOTICE.md](NOTICE.md)。
 - CI 工作流已写入 `.github/workflows/ci.yml`，但尚未在 GitHub 上真实运行。
 
 ## License
 
-本仓库的原创内容——源代码、文档、demo MIDI、demo 文案、SVG 素材、设计 spec 与生成的 demo 渲染物——采用 **Creative Commons Attribution 4.0 International（CC BY 4.0）**，见 [LICENSE](LICENSE)。第三方组件保持各自的许可（其中 Remotion 使用 Remotion License，不在 CC BY 4.0 范围内），详见 [NOTICE.md](NOTICE.md)。
+自 **v0.3.1** 起，本项目在新版中发布的自有原创内容采用
+**Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International（CC BY-NC-SA 4.0；SPDX：CC-BY-NC-SA-4.0）**。
+见 [LICENSE](LICENSE)、[许可摘要](https://creativecommons.org/licenses/by-nc-sa/4.0/) 和 [完整法律文本](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.en)。
+按照许可条款可非商业性复制、分享及改编；保留署名与许可链接，注明修改，分发改编作品须遵守相同方式共享条款。本版本为源码可用项目，并非符合 OSI 定义的开放源代码许可。
 
-**署名要求：** 分享或改编时请保留 **“Alpherg / MidiFrame”** 署名，附上本仓库链接（<https://github.com/AlphergllnCc/MidiFrame>）与许可链接（<https://creativecommons.org/licenses/by/4.0/>），并注明是否做了修改。建议格式：
+**旧版授权不变：** v0.3.0 及更早的版本按 CC BY 4.0（<https://creativecommons.org/licenses/by/4.0/>）发布。此前已授予的许可，包括已发布且未修改的旧版素材，仍按原条款有效，不追溯撤销。本次更改仅面向新版。第三方组件依然适用其自身许可，见 [NOTICE.md](NOTICE.md)。用户提供的音乐及素材不因使用本项目而获得授权。
+
+v0.3.1 起建议署名：
 
 ```text
-midi-breakdown-kit / MidiFrame by Alpherg — https://github.com/AlphergllnCc/MidiFrame — licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+MidiFrame by Alpherg — https://github.com/AlphergllnCc/MidiFrame — CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)
 ```
-
-`examples/demo/` 下的合成 MIDI、文案与原创 SVG 素材随仓库统一采用 **CC BY 4.0**。
 
 ---
 

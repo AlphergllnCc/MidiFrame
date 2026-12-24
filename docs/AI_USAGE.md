@@ -140,7 +140,7 @@ The alternate spec changes: `theme.colors` (deep green → warm paper/terracotta
 
 ## Honest scope (what this v0.2 is not)
 
-- No real song, audio, lyrics, album art or font is bundled. The demo is a self-generated CC BY 4.0 MIDI (8 bars) + original copy and vector art.
+- No real song, audio, lyrics, album art or font is bundled. The demo is a self-generated MIDI (8 bars) + original copy and vector art; see the release [licence](../LICENSE) and earlier-grant notice.
 - It is a **short-form clip** toolkit, not a full-length lyric-video engine: the roll pages through `rules.barsPerScreen`-sized windows and lanes hide when silent; there is no per-lyric karaoke animation, no verse/chorus auto-detection, no beat-sync audio quantization.
 - Audio mux is implemented but not exercised by the demo; ffmpeg/ffprobe must be installed for it and for deep video facts.
 - `16:9` is the only aspect verified end-to-end; 4:3 derives from `layout.width/height` (cover/roll geometry is ratio-driven) but is not in the automated acceptance suite.

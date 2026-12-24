@@ -1,6 +1,12 @@
 MidiFrame  ·  Local Studio for Windows
 
-Extract to a writable folder and install Node.js 20 or newer with npm.
+DOWNLOAD / UPDATE (no Git account or familiarity with Git needed):
+  https://github.com/AlphergllnCc/MidiFrame/releases/latest
+1. Expand Assets. Download the file ending in studio-win64.zip.
+   Do NOT select Source code (zip) or Source code (tar.gz) for direct launch.
+2. Extract ALL files to a writable folder and install Node.js 20+ with npm:
+   https://nodejs.org/
+3. Double-click start.bat (also named 点我启动.bat). Keep the terminal open.
 If the folder includes dist/ui/server.js and dist/studio/index.html, double-click
 start.bat (also named 点我启动.bat). It installs missing runtime packages with npm.
 If the folder contains source only, run npm ci and npm run studio:build first.
@@ -20,3 +26,7 @@ Only proceed to 4K after the preview is approved.
 For integrations see README.md, docs/EDITOR.md, docs/AI_USAGE.md and docs/TOOLS.md.
 The local MCP command is node dist/mcp/server.js. Use describe_capabilities for
 the tool list. Source and demo attribution are in LICENSE and NOTICE.md.
+MidiFrame-owned content from v0.3.1 is CC BY-NC-SA 4.0 (attribution,
+noncommercial, share alike). Earlier releases retain their original licence.
+Third-party dependencies retain their own licences.
+https://creativecommons.org/licenses/by-nc-sa/4.0/

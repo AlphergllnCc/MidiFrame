@@ -5,11 +5,17 @@ look: white chrome, hairline rules, black ink, Helvetica system type, square
 controls; only the preview stage is dark). It is a Vite + React + `@remotion/player` app served by
 `dist/ui/server.js`; the browser only talks to `127.0.0.1`.
 
+## Download / use without Git
+
+[Latest Windows Studio package](https://github.com/AlphergllnCc/MidiFrame/releases/latest) → Assets → download the file ending in `studio-win64.zip` (not GitHub's automatically generated Source code archive), extract all files to a writable folder, install Node.js 20 or newer with npm, and double-click `start.bat` / `点我启动.bat`. Keep the terminal open; follow its printed local URL.
+
+Starting with v0.3.1, MidiFrame-owned content in this release uses [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Earlier releases retain their previously granted licences; third-party dependencies retain their own licences.
+
 ## Run / build
 
 ```bash
 npm install
-npm run studio         # build server + Studio, open http://127.0.0.1:4173/
+npm run studio         # build server + Studio, open http://127.0.0.1:4399/
 npm run studio:build   # tsc (root + studio) + vite build → dist/studio/
 npm run ui:smoke       # 24 Playwright checks incl. a real still with a narration cue
 ```
