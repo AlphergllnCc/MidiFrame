@@ -4,7 +4,7 @@
 
 **AI-first, fully spec-driven toolkit for music-breakdown videos.** Give an AI agent a MIDI file and a JSON spec — get a custom cover, still frames, and a short music-breakdown video.
 
-> There is no UI and no template site. The product is an interface for AI: **MCP tools + JSON Schema + a TypeScript API + a machine-only CLI**. Palette, typography, copy, cover art, layout, motion, render parameters and block order are all data. The renderer ships defaults, not opinions: every built-in visual value is a `theme` / `layout` / `blocks.*.props` / `style` token you can replace.
+> The primary product is an interface for AI: **MCP tools + JSON Schema + a TypeScript API + a machine-only CLI**. There is no template gallery. A local, single-user **Spec Studio** workbench is included so a human — or an AI driving a browser — can edit the same spec with a live Remotion preview and render from it; it is one more editor over the same engine, not a hosted template site. Palette, typography, copy, cover art, layout, motion, render parameters and block order are all data. The renderer ships defaults, not opinions: every built-in visual value is a `theme` / `layout` / `blocks.*.props` / `style` token you can replace.
 
 [Quick start](#30-second-quick-start) · [MCP setup](#mcp-server) · [AI usage loop](docs/AI_USAGE.md) · [Spec reference](docs/SPEC.md) · [Tools reference](docs/TOOLS.md)
 
@@ -46,6 +46,7 @@ Check `ok` first; read payload fields only when `ok === true`. Tool arguments an
 | **Renderer** | Real Remotion 4 (`@remotion/renderer`: `bundle` → `selectComposition` → `renderStill` / `renderMedia`), ffmpeg mux for optional audio, ffprobe for facts. |
 | **Blocks** | `cover`, `header`, `midiRoll`, `lyrics`, `footer`, `endCard`, `overlay`; plus `registerBlock(name, component)` and unknown-block pass-through. |
 | **Demo** | 8 bars of self-generated demo MIDI (CC BY 4.0), green spec and a deliberately different warm serif alternate spec. No third-party song, audio, artwork or lyrics. |
+| **Spec Studio** | Local single-user workbench (`npm run studio`): drag-in MIDI → live `@remotion/player` preview → schema-driven form for theme, layout/rules and block props → export spec → render cover/still/MP4. Screenshot: [docs/ui-spec-studio.png](docs/ui-spec-studio.png). |
 
 ## 30-second quick start
 
@@ -57,6 +58,8 @@ npm run demo               # build + synth MIDI + parse + cover + still + video 
 npm run demo:alternate     # same MIDI, alternate theme/layout → alternate.png, alternate-cover.png + pixel diff
 npm run verify             # reproducible acceptance report → out/verify-report.json
 npm test                   # 19 node:test tests (schema, spec merge, parser, CLI, MCP, inspect)
+npm run studio             # build + launch Spec Studio → http://127.0.0.1:4173/
+npm run ui:smoke           # browser smoke of the Studio: live edits, seek/play, upload, export, real cover render
 ```
 
 `npm run demo` writes:
@@ -71,6 +74,25 @@ npm test                   # 19 node:test tests (schema, spec merge, parser, CLI
 First render downloads Remotion's Chrome Headless Shell (cached under `node_modules/.remotion`), so it needs network once. Rendering is serialized by design: **never run two renders in parallel** against the same output directory.
 
 > Windows note: the renderer keeps Remotion/ffmpeg scratch files in `<cwd>/out/tmp/` and cleans them up. On Windows, system temp directories may reject ffmpeg output (`Permission denied`); `out/tmp` avoids that. Nothing under `out/` is committed.
+
+## Spec Studio (local workbench)
+
+![MidiFrame Spec Studio — three-column local workbench](docs/ui-spec-studio.png)
+
+Spec Studio is a **local, single-user** workbench served by Node on `127.0.0.1` (no cloud, no account, no telemetry). It uses the same spec, the same Remotion composition and the same tool layer as MCP/CLI/API — so what you see is what renders.
+
+- **Left — source:** drop a `.mid` (required), optional audio and optional `meta.json`; pick one of three presets (Deep Green, Warm Paper, Swiss Grid); toggle individual tracks.
+- **Centre — live canvas:** real `@remotion/player` preview of the render composition, play/pause, seek slider, frame/time readout and a cover/film switch. Edits (including a new theme colour or `rules.playheadX`) appear without restarting the server.
+- **Right — inspector:** schema-driven controls for **theme** (colours, fonts), **layout & rules**, and **blocks** (`enabled`, block props); plus a JSON tab for the entire spec (motion, output, custom tokens). Export the current spec as JSON, or copy the AI handoff prompt / MCP config from the top bar.
+- **Actions:** validate spec, render cover PNG, render still PNG, render MP4 — serialized in the local server. `out/ui-spec-studio.png` is the real screenshot captured by the smoke test; `out/ui-smoke.json` is its machine report.
+
+```bash
+npm run studio        # npm install → build server + studio → open http://127.0.0.1:4173/
+npm run studio:build  # build only (dist/ui/server.js + dist/studio/)
+npm run ui:smoke      # Playwright: three columns, seek/play, accent + playheadX live diffs, preset switch, MIDI upload, spec export, real cover render
+```
+
+`MIDI_STUDIO_PORT=4317` changes the port; `MIDI_STUDIO_NO_OPEN=1` prevents auto-opening a browser. The UI smoke needs the Chrome Headless Shell that Remotion downloads on the first render (or `CHROME_PATH`). **Honest scope:** the schema form covers theme, layout/rules and block props in this MVP; motion, output and arbitrary custom tokens are editable through the JSON tab. Uploading a MIDI replaces the preview song for that session; audio mux remains a render-time option, not something the Studio preview plays. The fast smoke clicks **render cover** for real (Remotion → PNG) and checks the MP4 button is wired; the MP4 path itself is exercised by `npm run demo` (674 frames, 22.47 s; see below), not by the 20-second UI smoke.
 
 ## MCP server
 
@@ -174,7 +196,9 @@ The demo is **100% synthetic and original, released under CC BY 4.0**: `scripts/
 
 - `examples/demo/spec.json` — deep green + lime, left-aligned cover with concentric-ring artwork, 3 bars per screen.
 - `examples/demo/alternate.spec.json` — warm paper + terracotta, centered serif cover, logo bottom-left, 2 bars per screen, footer disabled, particles disabled, no lyric translation. **Same components, same MIDI, entirely different look.**
+- `examples/demo/swiss.spec.json` — third preset used by Spec Studio: paper white, ink black, one signal red, Arial-style display type, 4 bars per screen, no card shadows, `labelStrategy: top`.
 - `examples/demo/logo.svg`, `logo-alt.svg`, `cover-bg.svg` are original demo assets (CC BY 4.0) and are referenced from the spec, never hard-coded in components.
+- `examples/demo/logo-swiss.svg` is the original logo for the Swiss preset (CC BY 4.0).
 
 `npm run verify` renders nothing new: it checks the already-built demo, runs the CLI and MCP smoke, validates schemas with Ajv, compares PNGs pixel-by-pixel, scans `src/` for banned terms and hard-coded hex colours (only `src/spec/defaults.ts` may hold default colour literals), and scans release text files for local usernames/absolute paths. It writes `out/verify-report.json`.
 
@@ -187,21 +211,25 @@ midi-breakdown-kit/
 │  ├─ midi/        @tonejs/midi → SongData, GM drum/role mapping, note names
 │  ├─ render/      Remotion bundle + renderStill/renderMedia, ffmpeg mux, ffprobe, inspect
 │  ├─ engine/      Root composition, timing, block registry, built-in blocks (cover, header, midiRoll, lyrics, …)
-│  ├─ tools/       the single implementation behind MCP, CLI and TS API
+│  ├─ tools/       the single implementation behind MCP, CLI, TS API and Spec Studio
 │  ├─ mcp/         official SDK stdio server
 │  ├─ cli/         machine-only transport
+│  ├─ ui/          local Spec Studio HTTP server (127.0.0.1 only)
 │  ├─ test/        node:test suites
 │  └─ api.ts       public TypeScript surface
+├─ studio/         React + Vite + @remotion/player Spec Studio source (schema-driven form)
 ├─ schemas/        spec / tool-input / tool-output JSON Schemas (draft 2020-12)
-├─ examples/demo/  CC BY 4.0 demo MIDI + meta + song + two specs + original SVG assets
-├─ scripts/        generate-demo, demo, alternate, verify, mcp-smoke
-├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md
+├─ examples/demo/  CC BY 4.0 demo MIDI + meta + song + three specs + original SVG assets
+├─ scripts/        generate-demo, demo, alternate, verify, mcp-smoke, ui-smoke, build-portable
+├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md · ui-spec-studio.png
+├─ start.bat       one-click launcher for the Windows portable pack (installs deps if needed, starts Studio)
+├─ START-HERE.txt  short orientation for the Windows portable pack
 └─ .github/workflows/ci.yml
 ```
 
 ## Honest scope (v0.1)
 
-- **No human UI / no template gallery.** The user of this kit is an AI or a build script.
+- **No template gallery or hosted service.** The kit's primary "user" is an AI or a build script; Spec Studio is an optional, local, single-user editor over the same spec and engine. The form covers theme, layout/rules and block props in this MVP; motion, output and custom tokens are edited in the JSON tab. MP4 is wired to the real render pipeline but is not clicked by the fast UI smoke.
 - **Audio is optional.** The demo is silent. If `output.audio` (or `spec.audio` / `song.audio`) points to a local audio file and `includeAudio` is true, the video is muxed with AAC; audio mux was not exercised by the silent demo and needs an actual audio file to verify.
 - **Lyrics are not aligned automatically.** `parse_midi` does not run speech recognition or forced alignment. `lyrics` comes from `meta.json` timestamps (or is absent). Sections come only from MIDI markers or `meta.json`; nothing is fabricated.
 - **No new animation style.** Motion is intentionally small (cover → content cross-style handoff, scrolling MIDI roll with a fixed playhead, gentle page/highlight transitions, optional ambient particles). Blocks are DOM/CSS; no WebGL/3D.

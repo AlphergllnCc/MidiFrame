@@ -1,0 +1,72 @@
+MidiFrame / midi-breakdown-kit v0.1.0 - Windows Spec Studio pack
+================================================================
+
+What this package is
+--------------------
+The full MidiFrame toolkit (source, schemas, docs, demo assets) plus PREBUILT
+runtime artifacts:
+  * dist/ui/server.js + dist/studio/  -> the local Spec Studio web app
+  * dist/cli, dist/mcp, dist/engine   -> the machine interfaces
+  * start.bat                         -> one-click launcher for this pack
+
+NOT bundled: node_modules, Node.js runtime, Remotion's Chrome Headless Shell,
+ffmpeg/ffprobe. They are fetched/installed once on first run (network needed).
+
+Quick start (Windows 10/11 x64)
+-------------------------------
+1. Install Node.js 20 or newer (22/24 recommended) and make sure `node` and
+   `npm` are on PATH. (No Node runtime is shipped inside this zip.)
+2. Unzip this folder anywhere writable, for example Documents\MidiFrame.
+3. Double-click start.bat.
+   - First run executes: npm install --omit=dev --no-audit --no-fund
+     (runtime dependencies only, ~30-60 s, network needed).
+   - Then it starts http://127.0.0.1:4173/ in your default browser. If the
+     port is busy the server tries 4174, 4175 ... and prints the URL; open it
+     manually if the browser did not open.
+4. In Spec Studio:
+   - left: choose a preset (Deep Green / Warm Paper / Swiss Grid) or drag in
+     a .mid (demo-music.mid is in examples\demo\), optional audio / meta.json;
+   - centre: real Remotion Player preview; play/pause, drag the timeline;
+   - right: theme, layout & rules, block props; JSON tab for the full spec;
+   - top: export Spec JSON, render cover / still / MP4.
+5. First render downloads Remotion's Chrome Headless Shell (network, cached
+   under node_modules\.remotion) and can take 10-30 s; later renders reuse it.
+6. Keep the console window open while using Studio. Ctrl+C or closing it stops
+   the server.
+
+Manual start (if you prefer a terminal):
+  cd <this folder>
+  npm install --omit=dev --no-audit --no-fund
+  node dist\ui\server.js --open
+  (or: node dist\ui\server.js --port 4317   and open the printed URL)
+
+What was verified, and what was not
+-----------------------------------
+* Verified: studio three-column workbench; timeline seek/play; live accent
+  colour and rules.playheadX changes; preset switch; demo MIDI upload -> 5
+  tracks; Spec JSON download; real render_cover from the UI (1920x1080 PNG);
+  ui-smoke.json (18 checks); the full demo render (674 frames, 22.47 s MP4);
+  npm test (19/19); npm run verify (9/9).
+* Not clicked in the fast UI smoke: the MP4 button in the Studio (it calls the
+  same render_video pipeline that npm run demo exercises end-to-end). Audio
+  muxing still needs a real audio file to verify.
+* This pack has no node_modules: start.bat installs runtime deps on first run.
+  For `npm run demo`, `npm run verify`, `npm run ui:smoke`, `npm run studio`
+  or TypeScript/Vite builds from source, run a full `npm install` (adds
+  devDependencies) and follow README.md / README.zh-CN.md.
+
+Interfaces for AI agents
+------------------------
+* MCP (stdio, official SDK): node dist\mcp\server.js  (9 tools, input+output
+  JSON Schema). Config example is in README.md / README.zh-CN.md.
+* CLI (one JSON line on stdout): node dist\cli\index.js describe_capabilities
+* TypeScript API: dist\api.js / dist\api.d.ts
+* Schemas: schemas\spec.schema.json, tool-input.schema.json, tool-output.schema.json
+* Docs: README.zh-CN.md, README.md, docs\AI_USAGE.md, docs\SPEC.md, docs\TOOLS.md
+
+Assets / licence
+----------------
+All demo material is synthetic and original (8 bars, 5 tracks, CC BY 4.0).
+No real song, audio, album art, photo, lyrics, or third-party logo is included.
+Original code, docs and demo assets: CC BY 4.0 (see LICENSE, NOTICE.md).
+Third-party dependencies keep their own licences (see NOTICE.md).

@@ -1,0 +1,1321 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, ChangeEvent, DragEvent } from "react";
+import { Player } from "@remotion/player";
+import type { PlayerRef } from "@remotion/player";
+import { Breakdown, CoverComposition } from "../../src/engine/Root.js";
+import { getTimeline } from "../../src/engine/timeline.js";
+import type { ResolvedSpec, SongData } from "../../src/spec/types.js";
+import { SchemaField, clone, resolveNode, setAt } from "./schema-form.js";
+import type { Path } from "./schema-form.js";
+
+interface Preset {
+  id: string;
+  name: string;
+  note: string;
+  swatch: string[];
+  spec: ResolvedSpec;
+  song: SongData | null;
+}
+interface DemoBoot {
+  midiName: string;
+  midiBase64: string;
+  metaName: string;
+  meta: Record<string, any>;
+}
+export interface StudioBoot {
+  app: string;
+  version: string;
+  defaultPreset: string;
+  presets: Preset[];
+  demo: DemoBoot;
+  prompt: string;
+  mcpConfig: string;
+  guideUrl: string;
+  repoUrl: string;
+  specSchema: any;
+}
+
+const boot: StudioBoot = (window as any).__STUDIO_BOOT__;
+
+type PreviewMode = "video" | "cover";
+type RenderKind = "cover" | "still" | "video";
+type TabId = "theme" | "layout" | "blocks";
+
+interface AudioFileInfo {
+  name: string;
+  path: string;
+  bytes?: number;
+}
+interface RenderState {
+  running: boolean;
+  kind?: RenderKind;
+  startedAt?: number;
+  elapsedMs?: number;
+  result?: any;
+  error?: string;
+}
+interface PendingUpload {
+  midiName?: string;
+  midiBase64?: string;
+  audioName?: string;
+  audioBase64?: string;
+  metaName?: string;
+  metaText?: string;
+}
+interface ParseState {
+  busy: boolean;
+  error: string | null;
+  note?: string;
+}
+
+const KIND_LABEL: Record<RenderKind, string> = { cover: "封面 PNG", still: "静帧 PNG", video: "MP4 视频" };
+const AUDIO_EXT = /\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i;
+const TRACK_META: Array<[RegExp, string]> = [
+  [/drum|kit|perc/i, "鼓组"],
+  [/bass/i, "贝斯"],
+  [/guitar|gtr/i, "吉他"],
+  [/key|piano|rhodes|organ/i, "键盘"],
+  [/lead|synth/i, "主音"],
+  [/pad|string/i, "铺底"],
+];
+
+function trackRoleLabel(track: any): string {
+  const hay = `${track.id ?? ""} ${track.name ?? ""} ${track.instrument ?? ""}`;
+  for (const [re, label] of TRACK_META) if (re.test(hay)) return label;
+  return track.isDrum ? "鼓组" : "乐器";
+}
+function humanBytes(n?: number): string {
+  if (!n && n !== 0) return "—";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(2)} MB`;
+}
+function readFileBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`读取 ${file.name} 失败`));
+    reader.onload = () => resolve(String(reader.result ?? "").split(",")[1] ?? "");
+    reader.readAsDataURL(file);
+  });
+}
+function readFileText(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`读取 ${file.name} 失败`));
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.readAsText(file);
+  });
+}
+function timecode(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) sec = 0;
+  const m = Math.floor(sec / 60);
+  const s = sec - m * 60;
+  return `${String(m).padStart(2, "0")}:${s.toFixed(2).padStart(5, "0")}`;
+}
+function hexForInput(value: unknown): string {
+  if (typeof value !== "string") return "#000000";
+  const v = value.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) return v;
+  if (/^#[0-9a-fA-F]{8}$/.test(v)) return v.slice(0, 7);
+  if (/^#[0-9a-fA-F]{3}$/.test(v)) return `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`;
+  return "#000000";
+}
+function basename(p: string): string {
+  return p.split(/[\\/]/).pop() ?? p;
+}
+
+export default function App() {
+  const initialPreset = boot.presets.find((p) => p.id === boot.defaultPreset) ?? boot.presets[0];
+  const schemaRoot = boot.specSchema;
+
+  const [spec, setSpec] = useState<ResolvedSpec>(() => clone(initialPreset.spec));
+  const [presetId, setPresetId] = useState(initialPreset.id);
+  const [song, setSong] = useState<SongData | null>(() => clone(initialPreset.song));
+  const [hiddenTracks, setHiddenTracks] = useState<Set<string>>(new Set());
+  const [mode, setMode] = useState<PreviewMode>("video");
+  const [tab, setTab] = useState<TabId>("theme");
+  const [frame, setFrame] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [playerReady, setPlayerReady] = useState(0);
+  const [songRev, setSongRev] = useState(0);
+
+  const playerRef = useRef<PlayerRef | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageFit, setStageFit] = useState({ width: 760, height: 427 });
+
+  const [midiInfo, setMidiInfo] = useState<{ name: string } | null>(null);
+  const [audioInfo, setAudioInfo] = useState<AudioFileInfo | null>(null);
+  const [metaName, setMetaName] = useState<string | null>(null);
+  const [parseState, setParseState] = useState<ParseState>({ busy: false, error: null });
+  const pendingRef = useRef<PendingUpload>({});
+
+  const [validation, setValidation] = useState<{ valid: boolean; issues: any[]; errorCount?: number; warningCount?: number } | null>(null);
+  const [jsonMode, setJsonMode] = useState(false);
+  const [jsonText, setJsonText] = useState("");
+  const [jsonError, setJsonError] = useState<string | null>(null);
+
+  const [renderState, setRenderState] = useState<RenderState>({ running: false });
+  const [now, setNow] = useState(Date.now());
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [copyNote, setCopyNote] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const visibleSong = useMemo(() => {
+    if (!song) return null;
+    if (hiddenTracks.size === 0) return song;
+    return {
+      ...song,
+      tracks: song.tracks.filter((t) => !hiddenTracks.has(t.id)),
+      notes: song.notes.filter((n) => !hiddenTracks.has(n.trackId)),
+    } as SongData;
+  }, [song, hiddenTracks]);
+
+  const tl = useMemo(() => getTimeline(spec, visibleSong), [spec, visibleSong]);
+  const durationFrames = mode === "cover" ? 1 : Math.max(1, tl.totalFrames);
+  const fps = tl.fps || spec.layout.fps || 30;
+  const totalSec = durationFrames / fps;
+
+  const visibleSongRef = useRef(visibleSong);
+  visibleSongRef.current = visibleSong;
+
+  // ---- responsive stage sizing (fit composition into the stage area) --------
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const ratio = Math.max(0.1, spec.layout.width / spec.layout.height);
+    const measure = () => {
+      const cw = Math.max(80, el.clientWidth - 28);
+      const ch = Math.max(80, el.clientHeight - 28);
+      let w = cw;
+      let h = w / ratio;
+      if (h > ch) {
+        h = ch;
+        w = h * ratio;
+      }
+      setStageFit({ width: Math.round(w), height: Math.round(h) });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [spec.layout.width, spec.layout.height]);
+
+  // ---- keep the frame valid when duration/spec changes ---------------------
+  useEffect(() => {
+    setFrame((f) => {
+      const next = Math.min(Math.max(0, f), Math.max(0, durationFrames - 1));
+      return next;
+    });
+  }, [durationFrames]);
+
+  useEffect(() => {
+    if (mode !== "cover") {
+      try {
+        playerRef.current?.seekTo(Math.min(frame, Math.max(0, durationFrames - 1)));
+      } catch {
+        /* player not ready yet */
+      }
+    }
+  }, [durationFrames, mode, playerReady]);
+
+  // ---- Player events -> UI state -------------------------------------------
+  useEffect(() => {
+    const p = playerRef.current as any;
+    if (!p || typeof p.addEventListener !== "function") return;
+    const onFrame = (e: any) => {
+      const f = Number(e?.detail?.frame);
+      if (Number.isFinite(f)) setFrame(Math.max(0, Math.floor(f)));
+    };
+    const onPlay = () => setPlaying(true);
+    const onPause = () => setPlaying(false);
+    const onEnded = () => setPlaying(false);
+    p.addEventListener("frameupdate", onFrame);
+    p.addEventListener("play", onPlay);
+    p.addEventListener("pause", onPause);
+    p.addEventListener("ended", onEnded);
+    return () => {
+      try {
+        p.removeEventListener("frameupdate", onFrame);
+        p.removeEventListener("play", onPlay);
+        p.removeEventListener("pause", onPause);
+        p.removeEventListener("ended", onEnded);
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [mode, playerReady]);
+
+  // ---- live schema validation (debounced, advisory only) -------------------
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/validate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spec }) });
+        const data = await res.json();
+        if (data && typeof data.valid === "boolean") {
+          setValidation({ valid: data.valid, issues: data.issues ?? [], errorCount: data.errorCount, warningCount: data.warningCount });
+        }
+      } catch {
+        /* validation is advisory; render still validates server-side */
+      }
+    }, 650);
+    return () => clearTimeout(t);
+  }, [spec]);
+
+  // ---- render elapsed timer -------------------------------------------------
+  useEffect(() => {
+    if (!renderState.running) return;
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [renderState.running]);
+
+  // ---- parse / upload -------------------------------------------------------
+  const postParse = useCallback(async (pending: PendingUpload, note?: string) => {
+    if (!pending.midiBase64) return;
+    setParseState({ busy: true, error: null, note });
+    try {
+      let meta: any;
+      if (pending.metaText) {
+        try {
+          meta = JSON.parse(pending.metaText);
+        } catch (e) {
+          throw new Error(`meta.json 不是合法 JSON：${(e as Error).message}`);
+        }
+      }
+      const res = await fetch("/api/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          midiBase64: pending.midiBase64,
+          midiName: pending.midiName ?? "input.mid",
+          meta,
+          audioBase64: pending.audioBase64,
+          audioName: pending.audioName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.message || data.code || `parse_midi 失败（HTTP ${res.status}）`);
+      const nextSong = data.song as SongData;
+      setSong(nextSong);
+      setSongRev((n) => n + 1);
+      setHiddenTracks(new Set());
+      setMidiInfo({ name: pending.midiName ?? "input.mid" });
+      if (data.audio?.path) setAudioInfo(data.audio);
+      setFrame(0);
+      setPlaying(false);
+      playerRef.current?.pause();
+      setPresetId((id) => id); // preset selection remains; the uploaded song is now the data source
+      setParseState({ busy: false, error: null, note: `已解析 ${nextSong.tracks.length} 条轨道 · ${nextSong.notes?.length ?? 0} 个音符 · ${nextSong.bars?.length ?? 0} 小节` });
+      setToast(note ?? `MIDI 已解析：${nextSong.tracks.length} 条轨道`);
+    } catch (e) {
+      setParseState({ busy: false, error: (e as Error).message });
+    }
+  }, []);
+
+  const handleMidiFile = useCallback(
+    async (file: File) => {
+      try {
+        const base64 = await readFileBase64(file);
+        pendingRef.current = { ...pendingRef.current, midiName: file.name, midiBase64: base64 };
+        await postParse(pendingRef.current, `上传 ${file.name} → parse_midi`);
+      } catch (e) {
+        setParseState({ busy: false, error: (e as Error).message });
+      }
+    },
+    [postParse],
+  );
+  const handleMetaFile = useCallback(
+    async (file: File) => {
+      try {
+        const text = await readFileText(file);
+        pendingRef.current = { ...pendingRef.current, metaName: file.name, metaText: text };
+        setMetaName(file.name);
+        if (pendingRef.current.midiBase64) await postParse(pendingRef.current, `合并 ${file.name} → parse_midi`);
+        else setToast(`${file.name} 已就绪；再选 .mid 会一起解析`);
+      } catch (e) {
+        setParseState({ busy: false, error: (e as Error).message });
+      }
+    },
+    [postParse],
+  );
+  const handleAudioFile = useCallback(
+    async (file: File) => {
+      try {
+        const base64 = await readFileBase64(file);
+        pendingRef.current = { ...pendingRef.current, audioName: file.name, audioBase64: base64 };
+        if (pendingRef.current.midiBase64) await postParse(pendingRef.current, `附加音频 ${file.name} → parse_midi`);
+        else setToast(`音频 ${file.name} 已就绪；再选 .mid 会一起解析`);
+      } catch (e) {
+        setParseState({ busy: false, error: (e as Error).message });
+      }
+    },
+    [postParse],
+  );
+
+  const onDrop = useCallback(
+    async (e: DragEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      const files = Array.from(e.dataTransfer.files ?? []);
+      if (!files.length) return;
+      let pending = { ...pendingRef.current };
+      for (const file of files) {
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith(".mid") || lower.endsWith(".midi")) {
+          pending = { ...pending, midiName: file.name, midiBase64: await readFileBase64(file) };
+        } else if (lower.endsWith(".json")) {
+          pending = { ...pending, metaName: file.name, metaText: await readFileText(file) };
+          setMetaName(file.name);
+        } else if (file.type.startsWith("audio/") || AUDIO_EXT.test(file.name)) {
+          pending = { ...pending, audioName: file.name, audioBase64: await readFileBase64(file) };
+        }
+      }
+      pendingRef.current = pending;
+      if (pending.midiBase64) await postParse(pending, `拖入 ${files.map((f) => f.name).join(" + ")} → parse_midi`);
+      else setToast("还需要一个 .mid 文件");
+    },
+    [postParse],
+  );
+
+  const loadDemo = useCallback(async () => {
+    pendingRef.current = {
+      midiName: boot.demo.midiName,
+      midiBase64: boot.demo.midiBase64,
+      metaName: boot.demo.metaName,
+      metaText: JSON.stringify(boot.demo.meta),
+    };
+    setMetaName(boot.demo.metaName);
+    await postParse(pendingRef.current, "Demo 素材 → parse_midi");
+  }, [postParse]);
+
+  const onFileInput = (kind: "midi" | "meta" | "audio") => async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    for (const file of files) {
+      if (kind === "midi") await handleMidiFile(file);
+      else if (kind === "meta") await handleMetaFile(file);
+      else await handleAudioFile(file);
+    }
+  };
+
+  // ---- presets --------------------------------------------------------------
+  const applyPreset = useCallback(
+    (id: string) => {
+      const p = boot.presets.find((x) => x.id === id);
+      if (!p) return;
+      playerRef.current?.pause();
+      setPlaying(false);
+      setSpec(clone(p.spec));
+      setPresetId(id);
+      setSongRev((n) => n + 1);
+      setHiddenTracks(new Set());
+      // Keep an uploaded MIDI when changing look; otherwise load the preset's demo song.
+      if (!pendingRef.current.midiBase64) setSong(clone(p.song));
+      pendingRef.current = {};
+      setMidiInfo(null);
+      setAudioInfo(null);
+      setMetaName(null);
+      setFrame(0);
+      setToast(`已切换预设：${p.name}`);
+    },
+    [],
+  );
+
+  const patchSpec = useCallback((path: Path, value: any) => {
+    setSpec((prev) => setAt(prev, path, value));
+  }, []);
+
+  const setTrackColor = (trackId: string, color: string) => {
+    setSpec((prev) => ({ ...prev, theme: { ...prev.theme, tracks: { ...(prev.theme.tracks ?? {}), [trackId]: color } } }));
+  };
+  const toggleTrack = (trackId: string) => {
+    setHiddenTracks((prev) => {
+      const next = new Set(prev);
+      if (next.has(trackId)) next.delete(trackId);
+      else next.add(trackId);
+      return next;
+    });
+  };
+
+  // ---- transport ------------------------------------------------------------
+  const switchMode = (next: PreviewMode) => {
+    if (next === mode) return;
+    playerRef.current?.pause();
+    setPlaying(false);
+    setFrame(0);
+    setMode(next);
+    requestAnimationFrame(() => {
+      try {
+        playerRef.current?.seekTo(0);
+      } catch {
+        /* ignore */
+      }
+    });
+  };
+  const togglePlay = () => {
+    const p = playerRef.current as any;
+    if (!p || mode === "cover") return;
+    if (playing) {
+      p.pause();
+      setPlaying(false);
+    } else {
+      if (frame >= durationFrames - 1) {
+        p.seekTo(0);
+        setFrame(0);
+      }
+      p.play();
+      setPlaying(true);
+    }
+  };
+  const seekTo = (next: number) => {
+    const clamped = Math.min(Math.max(0, Math.round(next)), Math.max(0, durationFrames - 1));
+    setFrame(clamped);
+    try {
+      playerRef.current?.pause();
+      playerRef.current?.seekTo(clamped);
+    } catch {
+      /* ignore */
+    }
+    setPlaying(false);
+  };
+
+  const currentBarInfo = useMemo(() => {
+    if (mode === "cover") return "封面 Cover";
+    const t = frame / fps;
+    if (tl.endActive && t >= tl.endStartSec - 1e-9) return "片尾 End card";
+    const bars = song?.bars ?? [];
+    if (!bars.length) return "无小节数据";
+    const contentT = Math.max(0, t - tl.coverFrames / fps);
+    const bar = bars.find((b) => contentT >= b.startSec && contentT < b.endSec) ?? bars[Math.min(bars.length - 1, Math.max(0, Math.floor((contentT / Math.max(0.001, tl.contentSeconds)) * bars.length)))];
+    const section = (song?.sections ?? []).find((s: any) => bar.index >= s.startBar && bar.index <= s.endBar);
+    return `第 ${bar.index + 1} / ${bars.length} 小节${section?.label ? ` · ${section.label}` : ""}`;
+  }, [frame, fps, mode, song, tl]);
+
+  // ---- JSON mode ------------------------------------------------------------
+  const openJsonMode = () => {
+    setJsonText(JSON.stringify(spec, null, 2));
+    setJsonError(null);
+    setJsonMode(true);
+  };
+  const applyJson = async () => {
+    let raw: any;
+    try {
+      raw = JSON.parse(jsonText);
+    } catch (e) {
+      setJsonError(`JSON 解析失败：${(e as Error).message}`);
+      return;
+    }
+    try {
+      const res = await fetch("/api/validate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spec: raw }) });
+      const data = await res.json();
+      if (!data.valid) {
+        const lines = (data.issues ?? []).slice(0, 8).map((i: any) => `${i.path || "/"}: ${i.message}`);
+        setJsonError(`Schema 校验未通过（${data.errorCount ?? lines.length} 项）：\n${lines.join("\n")}`);
+        setValidation({ valid: false, issues: data.issues ?? [], errorCount: data.errorCount, warningCount: data.warningCount });
+        return;
+      }
+      setSpec(data.spec as ResolvedSpec);
+      setValidation({ valid: true, issues: data.issues ?? [], errorCount: 0, warningCount: data.warningCount });
+      setJsonError(null);
+      setJsonMode(false);
+      setPlaying(false);
+      setFrame(0);
+      setToast("JSON 已应用（resolve_spec 补齐默认值）");
+    } catch (e) {
+      setJsonError(`校验请求失败：${(e as Error).message}`);
+    }
+  };
+
+  // ---- export ---------------------------------------------------------------
+  const exportSpec = () => {
+    const blob = new Blob([`${JSON.stringify(spec, null, 2)}\n`], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${spec.project?.id || "midi-breakdown"}-spec.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setToast(`已导出 ${a.download}`);
+  };
+
+  // ---- render (serialized on the server) ------------------------------------
+  const runRender = useCallback(
+    async (kind: RenderKind) => {
+      if (renderState.running) return;
+      playerRef.current?.pause();
+      setPlaying(false);
+      const startedAt = Date.now();
+      setRenderState({ running: true, kind, startedAt });
+      setNow(startedAt);
+      try {
+        const body: any = { kind, spec, song: visibleSongRef.current };
+        if (audioInfo) body.audio = { name: audioInfo.name, path: audioInfo.path };
+        if (kind === "still") body.atSec = frame / fps;
+        const res = await fetch("/api/render", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        let data: any;
+        try {
+          data = await res.json();
+        } catch {
+          data = { ok: false, code: "BAD_RESPONSE", message: `服务未返回 JSON（HTTP ${res.status}）`, logs: [] };
+        }
+        if (!res.ok || !data.ok) {
+          setRenderState({ running: false, kind, startedAt, elapsedMs: Date.now() - startedAt, result: data, error: data.message || data.code || `HTTP ${res.status}` });
+          setToast(`渲染失败：${data.code || res.status}`);
+        } else {
+          setRenderState({ running: false, kind, startedAt, elapsedMs: Date.now() - startedAt, result: data, error: undefined });
+          setToast(`${KIND_LABEL[kind]} 渲染完成`);
+        }
+      } catch (e) {
+        setRenderState({ running: false, kind, startedAt, elapsedMs: Date.now() - startedAt, error: (e as Error).message });
+        setToast("渲染请求失败");
+      }
+    },
+    [audioInfo, fps, frame, renderState.running, spec],
+  );
+
+  // ---- misc UI --------------------------------------------------------------
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const copyText = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyNote(label);
+    } catch {
+      setCopyNote("复制失败，请手动全选复制");
+    }
+    setTimeout(() => setCopyNote(null), 2200);
+  };
+
+  const trackList = song?.tracks ?? [];
+  const renderElapsed = renderState.running && renderState.startedAt ? Math.max(0, (now - renderState.startedAt) / 1000) : 0;
+  const artifacts: any[] = renderState.result?.artifacts ?? [];
+  const renderLogs: string[] = renderState.result?.logs ?? [];
+
+  // Schema-derived sub-schemas for the tabs (still 100% from spec.schema.json).
+  const projectSchemaResolved = useMemo(() => resolveNode(schemaRoot.properties.project, schemaRoot), [schemaRoot]);
+  const themeSchema = schemaRoot.properties.theme;
+  const layoutSchema = schemaRoot.properties.layout;
+  const rulesSchema = schemaRoot.properties.rules;
+  const blocksSchema = useMemo(() => resolveNode(schemaRoot.properties.blocks, schemaRoot), [schemaRoot]);
+  const blockKeys = useMemo(() => Object.keys(blocksSchema.properties ?? {}).filter((k) => k !== "order"), [blocksSchema]);
+  const restProjectSchema = useMemo(() => {
+    const s = clone(projectSchemaResolved);
+    for (const k of ["title", "artist", "album"]) delete s.properties?.[k];
+    if (Array.isArray(s.required)) s.required = s.required.filter((k: string) => !["title", "artist", "album"].includes(k));
+    return s;
+  }, [projectSchemaResolved]);
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-glyph" aria-hidden>
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
+          <div className="brand-text">
+            <div className="brand-title">
+              MIDI BREAKDOWN <em>/ SPEC STUDIO</em>
+            </div>
+            <div className="brand-sub">AI-first · spec 驱动的本地实时工作台</div>
+          </div>
+        </div>
+        <div className="top-actions">
+          <span className={`val-chip ${validation ? (validation.valid ? "ok" : "bad") : ""}`} id="validationChip" title="validate_spec 实时校验">
+            <i /> {validation ? (validation.valid ? "Spec 有效" : `${validation.errorCount ?? validation.issues.length} 项错误`) : "校验中…"}
+          </span>
+          <button type="button" className="btn ghost" id="helpOpen" onClick={() => setHelpOpen(true)}>
+            AI 接入 / 复制指令
+          </button>
+          <button type="button" className="btn ghost" id="exportSpec" data-testid="export-spec" onClick={exportSpec}>
+            导出 Spec JSON
+          </button>
+          <span className="top-sep" />
+          <button type="button" className="btn soft" id="renderStill" disabled={renderState.running} onClick={() => runRender("still")}>
+            渲染静帧
+          </button>
+          <button type="button" className="btn soft" id="renderCover" disabled={renderState.running} onClick={() => runRender("cover")}>
+            渲染封面
+          </button>
+          <button type="button" className="btn primary" id="renderVideo" disabled={renderState.running} onClick={() => runRender("video")}>
+            {renderState.running && renderState.kind === "video" ? "渲染中…" : "渲染 MP4"}
+          </button>
+        </div>
+      </header>
+
+      <main className="main">
+        {/* ---------------- LEFT: import + presets + tracks ---------------- */}
+        <aside className="panel left" aria-label="素材导入">
+          <div className="panel-head">
+            <div>
+              <div className="eyebrow">01 / SOURCE</div>
+              <h2>素材导入</h2>
+            </div>
+            <span className="panel-tag">MIDI → SongData</span>
+          </div>
+          <div className="panel-scroll">
+            <div className="dropzone" id="dropzone" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+              <div className="drop-icon">⇪</div>
+              <div className="drop-title">拖入 .mid / 音频 / meta.json</div>
+              <div className="drop-sub">.mid 必需 · 其余可选。服务端调用 <code>parse_midi</code>。</div>
+              <div className="drop-actions">
+                <label className="file-btn primary-file" htmlFor="midiInput">
+                  选择 .mid
+                </label>
+                <label className="file-btn" htmlFor="audioInput">
+                  ＋ 音频
+                </label>
+                <label className="file-btn" htmlFor="metaInput">
+                  ＋ meta.json
+                </label>
+              </div>
+              <input id="midiInput" data-testid="midi-input" className="visually-hidden" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" onChange={onFileInput("midi")} />
+              <input id="audioInput" data-testid="audio-input" className="visually-hidden" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" onChange={onFileInput("audio")} />
+              <input id="metaInput" data-testid="meta-input" className="visually-hidden" type="file" accept=".json,application/json" onChange={onFileInput("meta")} />
+              <button type="button" className="demo-link" id="demoLoad" onClick={loadDemo}>
+                ✦ 没带文件？载入 Demo 素材（CC BY 4.0 自生成）
+              </button>
+            </div>
+
+            <div className="file-chips">
+              {midiInfo ? (
+                <span className="chip chip-midi" title="当前 SongData 来源">
+                  <b>MIDI</b> {midiInfo.name}
+                </span>
+              ) : (
+                <span className="chip chip-empty">
+                  <b>MIDI</b> 预设自带的 demo 素材
+                </span>
+              )}
+              {audioInfo ? (
+                <span className="chip">
+                  <b>AUDIO</b> {audioInfo.name} · {humanBytes(audioInfo.bytes)}
+                </span>
+              ) : null}
+              {metaName ? (
+                <span className="chip">
+                  <b>META</b> {metaName}
+                </span>
+              ) : null}
+            </div>
+
+            {parseState.busy ? <div className="inline-status busy">调用 parse_midi 解析中…</div> : null}
+            {parseState.error ? (
+              <div className="inline-status error" role="alert">
+                解析失败：{parseState.error}
+              </div>
+            ) : null}
+            {parseState.note && !parseState.busy && !parseState.error ? <div className="inline-status ok">{parseState.note}</div> : null}
+
+            <div className="section-head">
+              <span className="eyebrow">PRESETS</span>
+              <span className="section-note">同名 token，不同观感</span>
+            </div>
+            <div className="preset-list">
+              {boot.presets.map((p) => (
+                <button key={p.id} type="button" className={`preset-card ${presetId === p.id ? "active" : ""}`} data-preset={p.id} id={`preset-${p.id}`} onClick={() => applyPreset(p.id)}>
+                  <span className="swatches" aria-hidden>
+                    {p.swatch.map((c, i) => (
+                      <i key={i} style={{ background: c }} />
+                    ))}
+                  </span>
+                  <span className="preset-info">
+                    <b>{p.name}</b>
+                    <small>{p.note}</small>
+                  </span>
+                  <span className="preset-check">{presetId === p.id ? "●" : ""}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="section-head tracks-head">
+              <span className="eyebrow">TRACKS</span>
+              <span className="section-note">{trackList.length ? `${trackList.length} 条轨道 · 显示/配色` : "尚无轨道"}</span>
+            </div>
+            <div className="track-list" id="trackList" data-testid="track-list">
+              {trackList.map((t: any) => {
+                const hidden = hiddenTracks.has(t.id);
+                const color = typeof spec.theme.tracks?.[t.id] === "string" ? (spec.theme.tracks[t.id] as string) : "#C4E45A";
+                return (
+                  <div key={t.id} className={`track-row ${hidden ? "is-hidden" : ""}`} data-track-id={t.id} data-track-name={t.name}>
+                    <input
+                      type="color"
+                      className="track-color"
+                      data-track-color={t.id}
+                      aria-label={`${t.name} 颜色`}
+                      value={hexForInput(color)}
+                      onChange={(e) => setTrackColor(t.id, e.target.value.toUpperCase())}
+                    />
+                    <div className="track-text">
+                      <div className="track-name">
+                        {t.name}
+                        <span className={`role role-${trackRoleLabel(t)}`}>{trackRoleLabel(t)}</span>
+                      </div>
+                      <div className="track-meta">
+                        {t.instrument || "instrument —"} · {t.noteCount ?? 0} notes
+                      </div>
+                    </div>
+                    <label className="switch" title={hidden ? "点击显示" : "点击隐藏（仅本次预览/渲染）"}>
+                      <input type="checkbox" data-track-toggle={t.id} checked={!hidden} onChange={() => toggleTrack(t.id)} aria-label={`显示 ${t.name}`} />
+                      <span className="switch-ui" />
+                    </label>
+                  </div>
+                );
+              })}
+              {!trackList.length ? <div className="empty-note">拖入一个 .mid，或点上方“载入 Demo 素材”，轨道会出现在这里。</div> : null}
+            </div>
+            <div className="fineprint">
+              隐藏轨道只影响本次预览/渲染；轨道颜色写入 <code>theme.tracks.&lt;track.id&gt;</code>。音频 mux 尚未用真实素材做 e2e；Demo 无声。
+            </div>
+          </div>
+        </aside>
+
+        {/* ---------------- CENTER: live Remotion Player ---------------- */}
+        <section className="panel center" aria-label="实时预览台">
+          <div className="review-head">
+            <div>
+              <div className="eyebrow">02 / LIVE CANVAS</div>
+              <h2>
+                实时预览台 <span className="head-meta">{spec.layout.width}×{spec.layout.height} · {fps} fps</span>
+              </h2>
+            </div>
+            <div className="mode-switch" role="group" aria-label="预览模式">
+              <button type="button" data-preview-mode="video" className={mode === "video" ? "active" : ""} onClick={() => switchMode("video")}>
+                正片
+              </button>
+              <button type="button" data-preview-mode="cover" className={mode === "cover" ? "active" : ""} onClick={() => switchMode("cover")}>
+                封面
+              </button>
+            </div>
+          </div>
+
+          <div className="stage" ref={stageRef} id="playerStage" data-preview-mode-active={mode}>
+            <div className="stage-backdrop" aria-hidden />
+            <div
+              className="player-frame"
+              id="playerFrame"
+              data-testid="player-frame"
+              style={{ width: stageFit.width, height: stageFit.height }}
+            >
+              <Player
+                key={`${mode}:${presetId}:${songRev}`}
+                ref={playerRef}
+                component={(mode === "cover" ? CoverComposition : Breakdown) as any}
+                inputProps={{ spec, song: visibleSong } as any}
+                durationInFrames={durationFrames}
+                fps={fps}
+                compositionWidth={spec.layout.width}
+                compositionHeight={spec.layout.height}
+                initialFrame={0}
+                controls={false}
+                loop={false}
+                clickToPlay={false}
+                doubleClickToFullscreen={false}
+                spaceKeyToPlayOrPause={false}
+                acknowledgeRemotionLicense
+                style={{ width: "100%", height: "100%" }}
+              />
+            </div>
+            {!song && mode === "video" ? <div className="stage-empty">还没有 SongData · 左侧拖入 .mid 后可预览正片</div> : null}
+          </div>
+
+          <div className="transport">
+            <button type="button" className="play-btn" id="playToggle" onClick={togglePlay} disabled={mode === "cover"} aria-label={playing ? "暂停" : "播放"}>
+              {playing ? "❚❚" : "▶"}
+            </button>
+            <div className="seek-col">
+              <div className="bar-readout">
+                <span className="bar-badge" id="barBadge">
+                  {currentBarInfo}
+                </span>
+                <span className="seek-hint">{mode === "cover" ? "封面为单帧 · 切回正片可拖动时间轴" : "拖动定位 · 实时同步 midiRoll 与歌词"}</span>
+              </div>
+              <input
+                id="seekSlider"
+                data-testid="seek-slider"
+                type="range"
+                min={0}
+                max={Math.max(0, durationFrames - 1)}
+                step={1}
+                value={Math.min(frame, Math.max(0, durationFrames - 1))}
+                disabled={mode === "cover"}
+                onChange={(e) => seekTo(Number(e.target.value))}
+                aria-label="时间轴"
+              />
+              <div className="seek-ends">
+                <span>00:00</span>
+                <span>{timecode(totalSec)}</span>
+              </div>
+            </div>
+            <div className="readouts">
+              <div className="readout">
+                <small>FRAME</small>
+                <b id="frameReadout" data-testid="frame-readout">
+                  {String(frame).padStart(4, "0")} <em>/ {String(Math.max(0, durationFrames - 1)).padStart(4, "0")}</em>
+                </b>
+              </div>
+              <div className="readout">
+                <small>TIME</small>
+                <b id="timeReadout">
+                  {timecode(frame / fps)} <em>/ {timecode(totalSec)}</em>
+                </b>
+              </div>
+            </div>
+          </div>
+
+          {renderState.running || renderState.result || renderState.error ? (
+            <div className={`render-task ${renderState.running ? "is-running" : renderState.error ? "is-error" : "is-done"}`} data-testid="render-status" data-state={renderState.running ? "running" : renderState.error ? "error" : "done"} id="renderStatus">
+              <div className="render-main">
+                {renderState.running ? (
+                  <>
+                    <div className="render-title">
+                      <span className="spinner" /> 正在渲染 {renderState.kind ? KIND_LABEL[renderState.kind] : ""}… <b>{renderElapsed.toFixed(1)}s</b>
+                    </div>
+                    <div className="progress indeterminate" aria-label="渲染中">
+                      <i />
+                    </div>
+                    <div className="render-sub">后端串行队列 · dispatchTool → {renderState.kind === "cover" ? "render_cover" : renderState.kind === "still" ? "render_still" : "render_video"}。首次渲染需启动 Chrome Headless Shell。</div>
+                  </>
+                ) : renderState.error ? (
+                  <>
+                    <div className="render-title err">渲染失败 · {renderState.error}</div>
+                    <div className="render-sub">
+                      {renderState.result?.code ? <code>{renderState.result.code}</code> : null} {renderState.result?.message || ""}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="render-title ok">
+                      渲染完成 · {renderState.kind ? KIND_LABEL[renderState.kind] : ""} · {(Number(renderState.elapsedMs) / 1000).toFixed(1)}s
+                    </div>
+                    <div className="product-row">
+                      {artifacts.map((a) => (
+                        <a key={a.path} className="product-link" href={a.url ?? "#"} target="_blank" rel="noreferrer" data-artifact-link={a.kind}>
+                          打开 {String(a.kind || "产物").toUpperCase()} · {humanBytes(a.bytes)} ↗
+                        </a>
+                      ))}
+                      {artifacts[0]?.path ? <code className="product-path" title={artifacts[0].path}>{artifacts[0].path}</code> : null}
+                    </div>
+                    {artifacts.some((a) => a.kind === "mp4") && artifacts.find((a) => a.kind === "mp4")?.hasAudio !== undefined ? (
+                      <div className="render-sub">视频 {renderState.result?.metrics?.frames ?? "—"} 帧 · {Number(renderState.result?.metrics?.durationSec ?? 0).toFixed(2)}s · 音频：{renderState.result?.metrics?.audioMuxed ? "已混流" : "无（静音）"}</div>
+                    ) : null}
+                  </>
+                )}
+              </div>
+              {renderLogs.length ? (
+                <details className="render-logs">
+                  <summary>渲染日志 ({renderLogs.length})</summary>
+                  <pre>{renderLogs.join("\n")}</pre>
+                </details>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="center-foot">
+            <span>
+              <i className="dot" /> Remotion Player · 改 spec 即时重绘，不需要等命令行静帧
+            </span>
+            <span className="mono">{mode === "cover" ? "CoverComposition" : "Breakdown"}</span>
+          </div>
+        </section>
+
+        {/* ---------------- RIGHT: schema-driven inspector ---------------- */}
+        <aside className="panel right" aria-label="参数面板">
+          <div className="inspector-head">
+            <div>
+              <div className="eyebrow">03 / INSPECTOR</div>
+              <h2>
+                参数面板 <span className="head-meta">schema → form</span>
+              </h2>
+            </div>
+            <button type="button" className={`btn tiny ${jsonMode ? "active" : ""}`} id="jsonModeToggle" onClick={() => (jsonMode ? setJsonMode(false) : openJsonMode())}>
+              {jsonMode ? "表单模式" : "切换 JSON 模式"}
+            </button>
+          </div>
+
+          {!jsonMode ? (
+            <>
+              <div className="tabs" role="tablist" aria-label="参数分组">
+                <button type="button" role="tab" data-tab="theme" className={tab === "theme" ? "active" : ""} onClick={() => setTab("theme")}>
+                  主题
+                </button>
+                <button type="button" role="tab" data-tab="layout" className={tab === "layout" ? "active" : ""} onClick={() => setTab("layout")}>
+                  布局与规则
+                </button>
+                <button type="button" role="tab" data-tab="blocks" className={tab === "blocks" ? "active" : ""} onClick={() => setTab("blocks")}>
+                  区块
+                </button>
+                <span className="tab-note">由 spec.schema.json 动态生成</span>
+              </div>
+
+              <div className="inspector-scroll" id="inspectorScroll">
+                {tab === "theme" ? (
+                  <>
+                    <div className="form-section quick-project">
+                      <div className="section-head">
+                        <span className="eyebrow">PROJECT</span>
+                        <span className="section-note">直接改，Player 立即重绘</span>
+                      </div>
+                      <label className="field">
+                        <span className="field-label">标题 Title</span>
+                        <input type="text" data-path="project.title" id="projectTitle" value={spec.project?.title ?? ""} onChange={(e) => patchSpec(["project", "title"], e.target.value)} />
+                      </label>
+                      <div className="two-col">
+                        <label className="field">
+                          <span className="field-label">艺人 Artist</span>
+                          <input type="text" data-path="project.artist" value={spec.project?.artist ?? ""} onChange={(e) => patchSpec(["project", "artist"], e.target.value)} />
+                        </label>
+                        <label className="field">
+                          <span className="field-label">专辑 Album</span>
+                          <input type="text" data-path="project.album" value={spec.project?.album ?? ""} onChange={(e) => patchSpec(["project", "album"], e.target.value)} />
+                        </label>
+                      </div>
+                    </div>
+                    <div className="form-section">
+                      <SchemaField schema={themeSchema} root={schemaRoot} value={spec.theme} path={["theme"]} onChange={patchSpec} fontOptions={fontOptions(spec)} />
+                    </div>
+                    <details className="form-details">
+                      <summary>更多项目字段与文案（project / copy）</summary>
+                      <SchemaField schema={restProjectSchema} root={schemaRoot} value={spec.project} path={["project"]} onChange={patchSpec} fontOptions={fontOptions(spec)} />
+                    </details>
+                  </>
+                ) : null}
+
+                {tab === "layout" ? (
+                  <>
+                    <div className="form-section">
+                      <div className="section-head">
+                        <span className="eyebrow">ASPECT</span>
+                        <span className="section-note">改 width/height 即改画布；竖屏版式仍需调 columns</span>
+                      </div>
+                      <div className="aspect-row">
+                        <button type="button" className={`aspect-btn ${spec.layout.width === 1920 && spec.layout.height === 1080 ? "active" : ""}`} data-aspect="16:9" onClick={() => { patchSpec(["layout", "width"], 1920); patchSpec(["layout", "height"], 1080); }}>
+                          16:9 · 1920×1080
+                        </button>
+                        <button type="button" className={`aspect-btn ${spec.layout.width === 1080 && spec.layout.height === 1920 ? "active" : ""}`} data-aspect="9:16" onClick={() => setAspect(spec, "9:16", setSpec)}>
+                          9:16 · 1080×1920
+                        </button>
+                        <button type="button" className={`aspect-btn ${spec.layout.width === 1440 && spec.layout.height === 1080 ? "active" : ""}`} data-aspect="4:3" onClick={() => setAspect(spec, "4:3", setSpec)}>
+                          4:3 · 1440×1080
+                        </button>
+                      </div>
+                      <SchemaField schema={layoutSchema} root={schemaRoot} value={spec.layout} path={["layout"]} onChange={patchSpec} fontOptions={fontOptions(spec)} />
+                    </div>
+                    <div className="form-section">
+                      <SchemaField schema={rulesSchema} root={schemaRoot} value={spec.rules} path={["rules"]} onChange={patchSpec} fontOptions={fontOptions(spec)} />
+                    </div>
+                    <details className="form-details">
+                      <summary>输出 Output 与动效 Motion</summary>
+                      <SchemaField schema={schemaRoot.properties.output} root={schemaRoot} value={spec.output} path={["output"]} onChange={patchSpec} fontOptions={fontOptions(spec)} />
+                      <SchemaField schema={schemaRoot.properties.motion} root={schemaRoot} value={spec.motion} path={["motion"]} onChange={patchSpec} fontOptions={fontOptions(spec)} />
+                    </details>
+                  </>
+                ) : null}
+
+                {tab === "blocks" ? (
+                  <BlocksPanel
+                    spec={spec}
+                    setSpec={setSpec}
+                    schemaRoot={schemaRoot}
+                    blocksSchema={blocksSchema}
+                    blockKeys={blockKeys}
+                    setToast={setToast}
+                  />
+                ) : null}
+              </div>
+
+              <div className="inspector-foot">
+                {validation && !validation.valid ? (
+                  <div className="issues">
+                    {validation.issues.slice(0, 4).map((i: any, idx: number) => (
+                      <div key={idx} className="issue">
+                        <code>{i.path || "/"}</code> {i.message}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="foot-line">
+                    <span>
+                      <i className="dot" /> validate_spec：{validation ? (validation.valid ? "通过" : "未通过") : "…"}
+                    </span>
+                    <span className="mono" title="unknown tokens are passed through">
+                      未知 token 透传 · style 覆盖
+                    </span>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="json-mode" id="jsonMode">
+              <div className="json-hint">
+                <b>JSON 模式</b> · 粘贴整段 Spec → 服务端 <code>/api/validate</code> 走 <code>validate_spec</code> + <code>resolve_spec</code>。未知 token 会保留。
+              </div>
+              <textarea id="jsonEditor" className="json-editor" spellCheck={false} value={jsonText} onChange={(e) => setJsonText(e.target.value)} />
+              {jsonError ? (
+                <pre className="json-error" role="alert">
+                  {jsonError}
+                </pre>
+              ) : null}
+              <div className="json-actions">
+                <button type="button" className="btn ghost" onClick={() => setJsonMode(false)}>
+                  取消
+                </button>
+                <button type="button" className="btn primary" id="jsonApply" onClick={applyJson}>
+                  校验并应用
+                </button>
+              </div>
+            </div>
+          )}
+        </aside>
+      </main>
+
+      {helpOpen ? (
+        <div className="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-label="把 MIDI Breakdown Kit 交给 AI" onClick={(e) => { if (e.target === e.currentTarget) setHelpOpen(false); }}>
+          <div className="modal">
+            <div className="modal-head">
+              <div>
+                <div className="eyebrow">AI-FIRST · HANDOFF</div>
+                <h2>把这套东西交给 AI</h2>
+              </div>
+              <button type="button" className="btn ghost" id="helpClose" onClick={() => setHelpOpen(false)}>
+                关闭 ✕
+              </button>
+            </div>
+            <p className="modal-lead">
+              Studio 是给人用的预览与调参台；真正的自动化入口仍是 <b>MCP + JSON Schema + TypeScript API + 机器 CLI</b>。把下面这段复制给你自己的 coding agent。
+            </p>
+            <div className="modal-col">
+              <div className="modal-label">
+                给 AI 的接入指令 <span>{copyNote === "prompt" ? "已复制 ✓" : ""}</span>
+              </div>
+              <textarea readOnly id="helpPrompt" value={boot.prompt} rows={12} onFocus={(e) => e.currentTarget.select()} />
+              <div className="modal-row">
+                <button type="button" className="btn primary" id="copyPrompt" onClick={() => copyText(boot.prompt, "prompt")}>
+                  复制给 AI 的接入指令
+                </button>
+                <a className="btn ghost" href={boot.guideUrl} target="_blank" rel="noreferrer">
+                  打开给 agent 的说明文件 docs/AI_USAGE.md ↗
+                </a>
+                <a className="btn ghost" href={boot.repoUrl} target="_blank" rel="noreferrer">
+                  GitHub ↗
+                </a>
+              </div>
+            </div>
+            <div className="modal-col">
+              <div className="modal-label">
+                MCP 配置（只读） <span>{copyNote === "mcp" ? "已复制 ✓" : ""}</span>
+              </div>
+              <pre className="mcp" id="helpMcp">
+                {boot.mcpConfig}
+              </pre>
+              <button type="button" className="btn ghost" id="copyMcp" onClick={() => copyText(boot.mcpConfig, "mcp")}>
+                复制 MCP 配置
+              </button>
+            </div>
+            <p className="modal-fine">
+              诚实范围：Player 可实时预览，但 MP4 / 封面仍需后端渲染；音频混流、4:3/竖屏版式、自定义 block / 字体未做自动验收；Remotion 使用自己的许可，不是 CC BY 4.0；CI 未观测。Tauri / Electron 桌面壳是后续计划，本轮未做。
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {toast ? (
+        <div className="toast" id="toast" role="status">
+          {toast}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Font stacks come from the boot presets + the current theme; no hidden font list. */
+function fontOptions(spec: ResolvedSpec): string[] {
+  const out = new Set<string>();
+  for (const p of boot.presets) {
+    for (const v of Object.values(p.spec.theme?.fonts ?? {})) if (typeof v === "string") out.add(v);
+  }
+  for (const v of Object.values(spec.theme?.fonts ?? {})) if (typeof v === "string") out.add(v);
+  for (const f of ["Arial, Helvetica, sans-serif", "Georgia, 'Songti SC', SimSun, serif", "'Segoe UI', 'Microsoft YaHei', sans-serif", "Consolas, 'Courier New', monospace"]) out.add(f);
+  return Array.from(out);
+}
+
+function setAspect(spec: ResolvedSpec, aspect: "16:9" | "9:16" | "4:3", setSpec: (updater: (prev: ResolvedSpec) => ResolvedSpec) => void) {
+  setSpec((prev) => {
+    let next = prev;
+    if (aspect === "16:9") next = setAt(setAt(next, ["layout", "width"], 1920), ["layout", "height"], 1080);
+    else if (aspect === "4:3") next = setAt(setAt(next, ["layout", "width"], 1440), ["layout", "height"], 1080);
+    else {
+      next = setAt(setAt(next, ["layout", "width"], 1080), ["layout", "height"], 1920);
+      // Necessary column changes for a usable portrait preview; the rest is still spec-driven.
+      next = setAt(next, ["layout", "columns"], { left: 360, right: 636, gap: 20 });
+      next = setAt(next, ["layout", "margin"], { top: 24, right: 20, bottom: 20, left: 20 });
+      next = setAt(next, ["layout", "safeArea"], { top: 40, right: 32, bottom: 32, left: 32 });
+    }
+    return next;
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Blocks tab: order (drag + up/down) + schema-generated props/style per block */
+/* -------------------------------------------------------------------------- */
+function BlocksPanel(props: {
+  spec: ResolvedSpec;
+  setSpec: (updater: (prev: ResolvedSpec) => ResolvedSpec) => void;
+  schemaRoot: any;
+  blocksSchema: any;
+  blockKeys: string[];
+  setToast: (s: string | null) => void;
+}) {
+  const { spec, setSpec, schemaRoot, blocksSchema, blockKeys, setToast } = props;
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const order: string[] = Array.isArray(spec.blocks?.order) ? spec.blocks.order.filter((x: any) => typeof x === "string") : [];
+  const allKnown = Array.from(new Set([...order, ...blockKeys]));
+  const missing = blockKeys.filter((k) => !order.includes(k));
+
+  const setOrder = (next: string[]) => {
+    setSpec((prev) => ({ ...prev, blocks: { ...prev.blocks, order: next } }));
+  };
+  const move = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0 || from >= order.length || to >= order.length) return;
+    const next = order.slice();
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    setOrder(next);
+    setToast(`区块顺序：${next.join(" → ")}`);
+  };
+  const toggleBlock = (key: string, enabled: boolean) => {
+    setSpec((prev) => {
+      const current = (prev.blocks as any)[key];
+      if (!enabled) {
+        if (current == null) return prev;
+        return { ...prev, blocks: { ...prev.blocks, [key]: { ...current, enabled: false } } };
+      }
+      if (current != null) return { ...prev, blocks: { ...prev.blocks, [key]: { ...current, enabled: true } } };
+      const blockSchema = resolveNode(blocksSchema.properties?.[key], schemaRoot);
+      const nonNull = (blockSchema.oneOf ?? blockSchema.anyOf ?? []).map((b: any) => resolveNode(b, schemaRoot)).find((b: any) => b.type !== "null") ?? blockSchema;
+      const seed: any = { enabled: true, props: {}, style: {} };
+      for (const [pk, ps] of Object.entries(nonNull.properties?.props?.properties ?? {})) {
+        const p = resolveNode(ps, schemaRoot);
+        if (p.default !== undefined) seed.props[pk] = clone(p.default);
+        else if (p.type === "boolean") seed.props[pk] = true;
+      }
+      return { ...prev, blocks: { ...prev.blocks, [key]: seed } };
+    });
+  };
+  const removeFromOrder = (key: string) => setOrder(order.filter((k) => k !== key));
+  const addToOrder = (key: string) => setOrder([...order, key]);
+
+  return (
+    <div className="blocks-panel" data-testid="blocks-panel">
+      <div className="form-section">
+        <div className="section-head">
+          <span className="eyebrow">ORDER</span>
+          <span className="section-note">拖动 ≡ 或用 ↑ ↓ · 顺序写入 blocks.order</span>
+        </div>
+        <div className="order-list" id="orderList">
+          {order.map((key, i) => {
+            const label = key === "cover" ? "封面 Cover" : key === "header" ? "页眉 Header" : key === "midiRoll" ? "谱面 MIDI Roll" : key === "lyrics" ? "歌词 Lyrics" : key === "footer" ? "页脚 Footer" : key === "endCard" ? "片尾 End Card" : key === "overlay" ? "叠层 Overlay" : key;
+            return (
+              <div
+                key={key}
+                className={`order-item ${dragIndex === i ? "dragging" : ""}`}
+                data-order-key={key}
+                data-order-index={i}
+                draggable
+                onDragStart={(e) => {
+                  setDragIndex(i);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", String(i));
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const from = dragIndex ?? Number(e.dataTransfer.getData("text/plain"));
+                  if (Number.isFinite(from)) move(from, i);
+                  setDragIndex(null);
+                }}
+                onDragEnd={() => setDragIndex(null)}
+              >
+                <span className="drag-handle" aria-hidden>
+                  ⠿
+                </span>
+                <span className="order-num">{String(i + 1).padStart(2, "0")}</span>
+                <span className="order-name">{label}</span>
+                <span className="order-key">{key}</span>
+                <button type="button" className="icon-btn" disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`上移 ${key}`} data-order-up={key}>
+                  ↑
+                </button>
+                <button type="button" className="icon-btn" disabled={i === order.length - 1} onClick={() => move(i, i + 1)} aria-label={`下移 ${key}`} data-order-down={key}>
+                  ↓
+                </button>
+                <button type="button" className="icon-btn" onClick={() => removeFromOrder(key)} aria-label={`从顺序移除 ${key}`} title="从 blocks.order 移除（不删除 props）">
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        {missing.length ? (
+          <div className="order-add">
+            <span className="field-value">未加入顺序：</span>
+            {missing.map((k) => (
+              <button key={k} type="button" className="mini" data-add-block={k} onClick={() => addToOrder(k)}>
+                ＋ {k}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      {order
+        .filter((key) => blockKeys.includes(key) || (spec.blocks as any)[key] !== undefined)
+        .map((key) => {
+          const rawVal = (spec.blocks as any)[key];
+          const active = rawVal != null && rawVal.enabled !== false;
+          const label = key === "cover" ? "封面 Cover" : key === "header" ? "页眉 Header" : key === "midiRoll" ? "谱面 MIDI Roll" : key === "lyrics" ? "歌词 Lyrics" : key === "footer" ? "页脚 Footer" : key === "endCard" ? "片尾 End Card" : key === "overlay" ? "叠层 Overlay" : key;
+          const blockSchema = blocksSchema.properties?.[key] ? resolveNode(blocksSchema.properties[key], schemaRoot) : null;
+          const nonNull = blockSchema ? ((blockSchema.oneOf ?? blockSchema.anyOf ?? []).map((b: any) => resolveNode(b, schemaRoot)).find((b: any) => b.type !== "null") ?? blockSchema) : null;
+          return (
+            <div key={key} className={`block-card ${active ? "" : "is-off"}`} data-block-card={key}>
+              <div className="block-card-head">
+                <label className="block-toggle">
+                  <input type="checkbox" data-path={`blocks.${key}.enabled`} data-block-enabled={key} checked={active} onChange={(e) => toggleBlock(key, e.target.checked)} />
+                  <span className="switch-ui" />
+                </label>
+                <div className="block-title">
+                  <b>{label}</b>
+                  <span className="order-key">{key}</span>
+                </div>
+                <span className={`state-pill ${active ? "on" : "off"}`}>{active ? "启用" : "关闭 / null"}</span>
+              </div>
+              {active && nonNull ? (
+                <details className="block-fields" open={key === "midiRoll" || key === "header"}>
+                  <summary>props / style（schema 生成）</summary>
+                  {nonNull.properties?.props ? (
+                    <SchemaField schema={nonNull.properties.props} root={schemaRoot} value={(rawVal as any).props} path={["blocks", key, "props"]} onChange={(p, v) => setSpec((prev) => setAt(prev, p, v))} fontOptions={fontOptions(spec)} />
+                  ) : null}
+                  {nonNull.properties?.style ? (
+                    <SchemaField schema={nonNull.properties.style} root={schemaRoot} value={(rawVal as any).style ?? {}} path={["blocks", key, "style"]} onChange={(p, v) => setSpec((prev) => setAt(prev, p, v))} fontOptions={fontOptions(spec)} />
+                  ) : null}
+                </details>
+              ) : (
+                <div className="block-off-note">{active ? "schema 未声明该自定义块；props 可在 JSON 模式编辑。" : "已关闭：补间动画/布局会跳过此块。打开开关可继续编辑 props。"}</div>
+              )}
+            </div>
+          );
+        })}
+      <div className="fineprint">
+        区块顺序与开关都写入 <code>blocks.order</code> / <code>blocks.&lt;id&gt;.enabled</code>；自定义块可用 <code>registerBlock()</code> 代码级注册（见 docs/SPEC.md）。
+      </div>
+    </div>
+  );
+}

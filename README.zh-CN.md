@@ -6,7 +6,7 @@
 
 只需给 AI Agent 一个 **MIDI 文件** 和一份 **JSON 配置（Spec）**，即可自动生成定制封面、静态预览帧以及完整的音乐拆解短视频。
 
-> 本项目**没有图形界面（UI），也不提供写死的模板网站**。它的“用户”是 AI Agent 或自动化脚本：**MCP 工具 + JSON Schema + TypeScript API + 纯机器交互 CLI**。
+> 本项目的主接口是给 AI Agent 用的：**MCP 工具 + JSON Schema + TypeScript API + 纯机器交互 CLI**，不提供写死的模板网站。另带一个**本地、单用户**的 **Spec Studio** 工作台，让人（或操作浏览器的 AI）用同一份 spec 实时预览并渲染；它只是同一引擎上的规格编辑器，不是在线模板站。
 > 配色、字体、文案、封面图、布局、动效、渲染参数以及区块顺序全部由数据驱动。渲染器只提供默认值，不强加审美——所有内置视觉数值都是可替换的 `theme` / `layout` / `blocks.*.props` / `style` token。
 
 [30 秒快速上手](#30-秒快速上手) · [MCP 配置](#mcp-server-配置) · [AI 调用指南](docs/AI_USAGE.md) · [Spec 规范文档](docs/SPEC.md) · [工具文档](docs/TOOLS.md)
@@ -24,6 +24,7 @@
 | **渲染引擎** | 基于 **Remotion 4**（`bundle` → `selectComposition` → `renderStill` / `renderMedia`），可选 `ffmpeg` 混流音频、`ffprobe` 读取媒体信息。 |
 | **内置区块（Blocks）** | `cover`、`header`、`midiRoll`、`lyrics`、`footer`、`endCard`、`overlay`；支持 `registerBlock(name, component)` 扩展自定义区块。 |
 | **自带 Demo** | 包含 8 小节原创合成的 CC BY 4.0 MIDI、默认深绿配色方案，以及一套完全不同的暖纸衬线配色方案，不含任何第三方歌曲、音频、图片或歌词。 |
+| **Spec Studio** | 本地单用户工作台（`npm run studio`）：拖入 MIDI → `@remotion/player` 实时预览 → schema 驱动表单编辑主题、布局/规则与区块 props → 导出 spec → 渲染封面/静帧/MP4。截图：[docs/ui-spec-studio.png](docs/ui-spec-studio.png)。 |
 
 ---
 
@@ -86,6 +87,25 @@
 - 所有内置区块从 `theme` / `layout` / `blocks.*.props` / `style` 读视觉值；组件默认值只在 `src/spec/defaults.ts`。
 - 代码级扩展：`registerBlock(name, component)` 注册自定义块，再把它加进 `blocks.order` 与 `blocks.<name>`。未知块 id 只有在当前进程注册过才会渲染，否则被忽略并产生校验 warning。详见 [docs/SPEC.md](docs/SPEC.md#extending)。
 
+## Spec Studio（本地工作台）
+
+![MidiFrame Spec Studio 三栏工作台](docs/ui-spec-studio.png)
+
+Spec Studio 是跑在本机 `127.0.0.1` 上的**单用户**工作台（不上云、无账号、无遥测）。它复用与 MCP / CLI / API 相同的 spec、Remotion 合成和工具层——预览看到什么，正式渲染就是什么。
+
+- **左栏 · 素材**：拖入 `.mid`（必需）、可选音频与可选 `meta.json`；切换三套预设（深绿 Deep Green、暖纸 Warm Paper、瑞士网格 Swiss Grid）；逐轨开关显示。
+- **中栏 · 实时画布**：真实的 `@remotion/player` 预览渲染合成；支持播放/暂停、拖动时间轴、读取帧号/时间、在正片与封面间切换。改主题色或 `rules.playheadX` 等立即生效，无需重启服务。
+- **右栏 · 参数面板**：schema 驱动表单，编辑**主题**（颜色、字体）、**布局与规则**、**区块**（`enabled`、props）；另有 JSON 模式编辑整份 spec（动效、输出、自定义 token）。顶部可校验 spec、导出当前 spec JSON，或复制给 AI / MCP 配置的交接提示。
+- **动作**：校验、渲染封面 PNG、渲染静帧 PNG、渲染 MP4（服务端串行执行）。`out/ui-spec-studio.png` 是冒烟测试拍下的真实截图，`out/ui-smoke.json` 是机器可读报告。
+
+```bash
+npm run studio        # npm install → 构建 server + studio → 打开 http://127.0.0.1:4173/
+npm run studio:build  # 只构建 dist/ui/server.js + dist/studio/
+npm run ui:smoke      # Playwright 冒烟：三栏、拖动/播放、主题色与 playheadX 实时像素差、预设切换、MIDI 上传、spec 导出、真实封面渲染
+```
+
+`MIDI_STUDIO_PORT=4317` 可换端口；`MIDI_STUDIO_NO_OPEN=1` 阻止自动开浏览器。UI 冒烟需要 Remotion 首次渲染下载的 Chrome Headless Shell（或 `CHROME_PATH`）。**诚实范围：** MVP 表单覆盖主题、布局/规则与区块 props；动效、输出与任意自定义 token 用 JSON 标签页编辑。上传 MIDI 会替换当前会话的预览歌曲；音频封装仍是渲染期选项，预览不播放音频。快速冒烟会真的点击**渲染封面**（Remotion → PNG）并检查 MP4 按钮已接通；MP4 本体由 `npm run demo` 实测（674 帧、22.47 秒），不在约 20 秒的 UI 冒烟里重复点。
+
 ## 30 秒快速上手
 
 需要 **Node.js ≥ 20** 与 npm。`ffmpeg` / `ffprobe` 可选：用于音频封装与视频事实探测；没有 ffprobe 时回退为字节数 / 尺寸信息。
@@ -96,6 +116,8 @@ npm run demo               # 构建 + 生成合成 MIDI + 解析 + 封面 + 静�
 npm run demo:alternate     # 同一 MIDI 换主题 / 版式 → alternate.png、alternate-cover.png + 像素对比
 npm run verify             # 可复算验收 → out/verify-report.json
 npm test                   # 19 个 node:test 测试（schema、合并、解析、CLI、MCP、inspect）
+npm run studio             # 构建并启动 Spec Studio → http://127.0.0.1:4173/
+npm run ui:smoke           # Studio 浏览器冒烟（需要已缓存 Chrome Headless Shell）
 ```
 
 `npm run demo` 写出：
@@ -220,7 +242,9 @@ Demo **100% 合成、原创，采用 CC BY 4.0**：`scripts/generate-demo.mjs` �
 
 - [examples/demo/spec.json](examples/demo/spec.json)：深绿 + 荧光青柠、左对齐封面、同心环封面图、每屏 3 小节。
 - [examples/demo/alternate.spec.json](examples/demo/alternate.spec.json)：暖纸 + 陶土色、居中衬线封面、logo 左下、每屏 2 小节、页脚关闭、粒子关闭、无歌词译文。**同一套组件、同一份 MIDI，完全不同的观感。**
+- [examples/demo/swiss.spec.json](examples/demo/swiss.spec.json)：Spec Studio 的第三套预设——纸白、墨黑、一点信号红、Arial 风格标题字、每屏 4 小节、无卡片阴影、`labelStrategy: top`。
 - [examples/demo/logo.svg](examples/demo/logo.svg)、[examples/demo/logo-alt.svg](examples/demo/logo-alt.svg)、[examples/demo/cover-bg.svg](examples/demo/cover-bg.svg) 是原创 demo 素材（CC BY 4.0），由 spec 引用，绝不在组件里写死。
+- [examples/demo/logo-swiss.svg](examples/demo/logo-swiss.svg) 是瑞士预设的原创 logo（CC BY 4.0）。
 
 `npm run verify` 不重新渲染：它检查已构建的 demo、跑 CLI 与 MCP smoke、用 Ajv 验 schema、逐像素对比 PNG、扫描 `src/` 的禁用词与硬编码 hex 色值（只允许 `src/spec/defaults.ts` 出现默认色值），并扫描发布文本里的本机用户名 / 绝对路径，结果写入 `out/verify-report.json`。
 
@@ -233,15 +257,19 @@ midi-breakdown-kit/
 │  ├─ midi/        @tonejs/midi → SongData、GM 鼓 / 音色映射、音名
 │  ├─ render/      Remotion bundle + renderStill/renderMedia、ffmpeg mux、ffprobe、inspect
 │  ├─ engine/      Root composition、时间线、块注册表、内置区块
-│  ├─ tools/       MCP / CLI / TS API 共用的单一实现
+│  ├─ tools/       MCP / CLI / TS API / Spec Studio 共用的单一实现
 │  ├─ mcp/         官方 SDK stdio server
 │  ├─ cli/         机器传输层
+│  ├─ ui/          本地 Spec Studio HTTP 服务（仅 127.0.0.1）
 │  ├─ test/        node:test 测试
 │  └─ api.ts       公共 TypeScript 接口
+├─ studio/         React + Vite + @remotion/player 的 Spec Studio 源码（schema 驱动表单）
 ├─ schemas/        spec / tool-input / tool-output JSON Schema（draft 2020-12）
-├─ examples/demo/  合成 MIDI、meta、song、两套 spec、原创 SVG 素材（CC BY 4.0）
-├─ scripts/        generate-demo、demo、alternate、verify、mcp-smoke
-├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md
+├─ examples/demo/  合成 MIDI、meta、song、三套 spec、原创 SVG 素材（CC BY 4.0）
+├─ scripts/        generate-demo、demo、alternate、verify、mcp-smoke、ui-smoke、build-portable
+├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md · ui-spec-studio.png
+├─ start.bat       Windows 便携包一键启动（缺依赖时先 npm install，再起 Studio）
+├─ START-HERE.txt  Windows 便携包速览
 ├─ skill/          SKILL.md（可选 agent skill 说明）
 ├─ .github/workflows/ci.yml
 ├─ README.md / README.zh-CN.md
@@ -250,7 +278,7 @@ midi-breakdown-kit/
 
 ## 诚实范围
 
-- **没有人类 UI，也没有模板画廊。** 使用者是 AI 或构建脚本。
+- **没有模板画廊或托管服务。** 工具包的主要“用户”是 AI 或构建脚本；Spec Studio 是同一 spec 与引擎之上的可选本地单用户编辑器。MVP 表单覆盖主题、布局/规则与区块 props，动效、输出与自定义 token 用 JSON 标签页编辑。MP4 按钮接的是真实渲染管线，但快速 UI 冒烟不点它。
 - **Demo 没有音频。** 视频默认无声。若 `output.audio`（或 `spec.audio` / `song.audio`）指向本地音频且 `includeAudio` 为 true，视频会用 ffmpeg 封装 AAC；这条路径没有被无声 demo 端到端验证，需要真实音频文件实测。
 - **歌词不会自动对齐。** `parse_midi` 不做语音识别或强制对齐；`lyrics` 只来自 `meta.json` 里的时间戳（没有就缺省）。段落只来自 MIDI marker 或 `meta.json`，不编造。
 - **没有新做动画风格。** 动效克制：封面到正片的交接、固定播放指针的滚动 MIDI roll、轻量翻页 / 高亮过渡、可选环境粒子。块是 DOM / CSS，没有 WebGL / 3D。

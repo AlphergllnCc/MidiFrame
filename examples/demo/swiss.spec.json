@@ -1,0 +1,338 @@
+{
+  "schemaVersion": "0.1",
+  "project": {
+    "id": "demo-eight-bars-swiss",
+    "title": "八小节拆解",
+    "artist": "Demo Synth Quartet",
+    "album": "Grid, ink, and one signal red",
+    "copy": {
+      "brand": "MIDI BREAKDOWN / SWISS 03",
+      "footer": "MIDI BREAKDOWN KIT · v0.1 · CC BY 4.0",
+      "footerRight": "SWISS GRID / 03",
+      "lyricsLabel": "MARGINALIA",
+      "nextLabel": "NEXT",
+      "emptyRoll": "No active tracks"
+    }
+  },
+  "theme": {
+    "colors": {
+      "bg": "#F2EFE6",
+      "surface": "#FAF8F2",
+      "ink": "#111111",
+      "muted": "#5C5952",
+      "hairline": "#C9C5BA",
+      "accent": "#E5352B",
+      "accentDeep": "#111111",
+      "accentInk": "#FAF8F2",
+      "coverBg": "#111111",
+      "coverInk": "#F2EFE6",
+      "coverBody": "#E8E3D9",
+      "coverMuted": "#B8B2A6",
+      "coverLine": "rgba(242, 239, 230, 0.34)",
+      "coverAccent": "#E5352B",
+      "endBg": "#111111",
+      "endInk": "#F2EFE6",
+      "endBody": "#E2DDD2",
+      "endMuted": "#B2ADA1",
+      "endAccent": "#F2C14E",
+      "rollBg": "#111111",
+      "rollLane": "#181818",
+      "rollBorder": "#3A3A3A",
+      "rollLaneBorder": "#2B2B2B",
+      "rollText": "#F2EFE6",
+      "rollMuted": "#B8B2A6",
+      "rollFaint": "#77736B",
+      "rollGrid": "rgba(242, 239, 230, 0.11)",
+      "rollBeat": "rgba(242, 239, 230, 0.055)",
+      "rollBar": "rgba(242, 239, 230, 0.30)",
+      "rollAxis": "rgba(242, 239, 230, 0.20)",
+      "note": "#E5352B",
+      "noteBass": "#F2C14E",
+      "noteDrum": "#7FA7C9",
+      "noteLabel": "#FAF8F2",
+      "noteLabelOnDrum": "#111111",
+      "playhead": "#F2EFE6",
+      "sectionPillBg": "#E5352B",
+      "sectionPillInk": "#FAF8F2",
+      "progressTrack": "#D5D0C4",
+      "progressFill": "#111111",
+      "particles": "#111111",
+      "frame": "#E5352B"
+    },
+    "fonts": {
+      "display": "\"Arial Black\", \"Helvetica Neue\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+      "body": "\"Arial\", \"Helvetica Neue\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+      "sans": "\"Arial\", \"Helvetica Neue\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif",
+      "mono": "\"Consolas\", \"Courier New\", monospace"
+    },
+    "fontWeights": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700,
+      "black": 900
+    },
+    "textures": {
+      "stage": "repeating-linear-gradient(90deg, rgba(17,17,17,0.055) 0px, rgba(17,17,17,0.055) 1px, transparent 1px, transparent 96px), repeating-linear-gradient(0deg, rgba(17,17,17,0.035) 0px, rgba(17,17,17,0.035) 1px, transparent 1px, transparent 96px), #F2EFE6",
+      "cover": "linear-gradient(90deg, rgba(17,17,17,0.98) 0%, rgba(17,17,17,0.95) 58%, rgba(17,17,17,0.84) 100%)",
+      "overlay": "repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 4px)",
+      "end": "linear-gradient(180deg, #181818 0%, #101010 100%)",
+      "endScrim": "linear-gradient(180deg, rgba(17,17,17,0.55) 0%, rgba(17,17,17,0.92) 100%)"
+    },
+    "radii": {
+      "panel": 6,
+      "card": 4,
+      "note": 2,
+      "pill": 2,
+      "frame": 4
+    },
+    "shadows": {
+      "panel": "none",
+      "card": "none"
+    },
+    "tracks": {
+      "lead-synth": "#E5352B",
+      "bass": "#F2C14E",
+      "electric-keys": "#2E6F95",
+      "pad-strings": "#7A6A9A",
+      "drum-kit": "#4F8A6E"
+    }
+  },
+  "layout": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "margin": {
+      "top": 30,
+      "right": 28,
+      "bottom": 28,
+      "left": 28
+    },
+    "safeArea": {
+      "top": 44,
+      "right": 48,
+      "bottom": 36,
+      "left": 48
+    },
+    "columns": {
+      "left": 500,
+      "right": 1290,
+      "gap": 34
+    },
+    "rowHeight": {
+      "header": 88,
+      "footer": 42,
+      "laneGap": 12,
+      "laneMin": 92,
+      "transitionSec": 0.22
+    },
+    "gaps": {
+      "block": 16,
+      "inline": 10,
+      "lyricNext": 22
+    },
+    "page": {
+      "width": 1290,
+      "labelWidth": 156,
+      "paddingX": 20,
+      "paddingY": 18,
+      "noteHeight": 15,
+      "axisWidth": 46,
+      "cornerRadius": 6,
+      "barNumberHeight": 26
+    },
+    "cover": {
+      "align": "left",
+      "contentTop": 146,
+      "textWidth": 1100,
+      "bodyWidth": 720,
+      "titleSize": 132,
+      "titleGap": 14,
+      "titleTracking": -0.04,
+      "titleLineHeight": 0.92,
+      "kickerSize": 14,
+      "artistSize": 21,
+      "bodySize": 21,
+      "quoteSize": 23,
+      "logoWidth": 74,
+      "logoInset": 14
+    },
+    "endCard": {
+      "titleSize": 102
+    }
+  },
+  "blocks": {
+    "order": [
+      "cover",
+      "header",
+      "midiRoll",
+      "lyrics",
+      "footer",
+      "endCard",
+      "overlay"
+    ],
+    "cover": {
+      "enabled": true,
+      "props": {
+        "kicker": "SWISS GRID STUDY — CC BY 4.0 / SYNTHETIC DEMO",
+        "title": "八小节拆解",
+        "artist": "Demo Synth Quartet",
+        "album": "Grid, ink, and one signal red",
+        "meta": [
+          "8 BARS",
+          "104 BPM",
+          "4/4",
+          "5 TRACKS"
+        ],
+        "paragraphs": [
+          "同一份 MIDI，换一套瑞士网格：纸白、墨黑、信号红、无衬线黑体、每屏四小节。",
+          "One renderer. A third theme, a third layout, zero component edits."
+        ],
+        "quote": "“Grid is a decision, not a decoration.”",
+        "background": {
+          "image": null,
+          "color": "#111111",
+          "fit": "cover",
+          "position": "50% 50%",
+          "overlay": "linear-gradient(90deg, rgba(17,17,17,0.0) 0%, rgba(17,17,17,0.0) 55%, rgba(17,17,17,0.55) 100%)",
+          "overlayOpacity": 1,
+          "opacity": 1
+        },
+        "logo": {
+          "src": "logo-swiss.svg",
+          "position": "bottom-left",
+          "width": 74,
+          "opacity": 1
+        },
+        "accentBar": {
+          "enabled": true,
+          "side": "right",
+          "text": "SWISS GRID / 03"
+        }
+      },
+      "style": {}
+    },
+    "header": {
+      "enabled": true,
+      "props": {
+        "brand": "MIDI BREAKDOWN / SWISS 03",
+        "showBrand": true,
+        "showSection": true,
+        "showTempo": true,
+        "showMeter": true,
+        "showBarCounter": true,
+        "showClock": true,
+        "showProgress": true,
+        "labels": {
+          "bpm": "BPM",
+          "bars": "BARS",
+          "section": "SECTION"
+        }
+      },
+      "style": {}
+    },
+    "midiRoll": {
+      "enabled": true,
+      "props": {
+        "showBarNumbers": true,
+        "showBeatGrid": true,
+        "showPitchAxis": true,
+        "showTrackInfo": true
+      },
+      "style": {}
+    },
+    "lyrics": {
+      "enabled": true,
+      "props": {
+        "label": "MARGINALIA",
+        "showNext": true,
+        "showTranslation": true,
+        "showLineProgress": true
+      },
+      "style": {}
+    },
+    "footer": {
+      "enabled": true,
+      "props": {
+        "left": "MIDI BREAKDOWN KIT · v0.1 · CC BY 4.0",
+        "right": "SWISS GRID / 03"
+      },
+      "style": {}
+    },
+    "endCard": {
+      "enabled": true,
+      "props": {
+        "kicker": "SWISS GRID — CC BY 4.0",
+        "title": "网格也是参数。",
+        "artist": "Demo Synth Quartet",
+        "album": "CC BY 4.0 Study No. 1",
+        "paragraphs": [
+          "纸白、墨黑、信号红、无衬线黑体、每屏四小节。",
+          "换一套 spec，还是同一个渲染器。"
+        ],
+        "footer": "MIDI BREAKDOWN KIT · v0.1 · CC BY 4.0",
+        "logo": {
+          "src": "logo-swiss.svg",
+          "position": "bottom-left",
+          "width": 66
+        },
+        "background": {
+          "image": null,
+          "color": "#111111",
+          "fit": "cover",
+          "position": "50% 50%",
+          "overlay": null,
+          "overlayOpacity": 1,
+          "opacity": 1
+        }
+      },
+      "style": {}
+    },
+    "overlay": {
+      "enabled": true,
+      "props": {
+        "opacity": 1,
+        "frame": false
+      },
+      "style": {}
+    }
+  },
+  "rules": {
+    "emptyTrackHideSec": 5,
+    "hideEmptyTracks": true,
+    "barsPerScreen": 4,
+    "labelStrategy": "top",
+    "noteNameMinGapPx": 58,
+    "noteNameMinDurSec": 0.2,
+    "playheadX": 360,
+    "playheadWidth": 3,
+    "lyricsLeadSec": 0.35
+  },
+  "motion": {
+    "coverSeconds": 2,
+    "endCardSeconds": 2,
+    "transitionSec": 0.2,
+    "pageTransitionSec": 0.26,
+    "easing": "ease-in-out",
+    "particles": {
+      "enabled": false,
+      "count": 8,
+      "opacity": 0.3,
+      "seed": 5,
+      "speed": 0.25,
+      "sizeMin": 2,
+      "sizeMax": 4
+    }
+  },
+  "output": {
+    "resolution": null,
+    "fps": 30,
+    "codec": "h264",
+    "crf": 20,
+    "bitrate": null,
+    "audio": null,
+    "includeAudio": true,
+    "stillAtSec": 10.2,
+    "jpegQuality": 90
+  }
+}

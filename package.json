@@ -37,13 +37,19 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build:studio": "vite build --config studio/vite.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p studio/tsconfig.json",
     "test": "npm run build && node --test dist/test/*.test.js",
     "demo": "node scripts/demo.mjs",
     "demo:assets": "node scripts/generate-demo.mjs",
     "demo:alternate": "node scripts/alternate.mjs",
     "verify": "node scripts/verify.mjs",
     "mcp": "node dist/mcp/server.js",
+    "studio": "npm run studio:build && node dist/ui/server.js --open",
+    "studio:build": "npm run build && npm run build:studio",
+    "ui": "npm run studio",
+    "portable": "npm run studio:build && node scripts/build-portable.mjs",
+    "ui:smoke": "node scripts/ui-smoke.mjs",
     "prepublishOnly": "npm run build"
   },
   "engines": {
@@ -52,6 +58,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
     "@remotion/bundler": "4.0.537",
+    "@remotion/player": "4.0.537",
     "@remotion/renderer": "4.0.537",
     "@tonejs/midi": "2.0.28",
     "ajv": "8.20.0",
@@ -66,6 +73,8 @@
     "@types/pngjs": "6.0.5",
     "@types/react": "19.2.0",
     "@types/react-dom": "19.2.0",
-    "typescript": "5.9.3"
+    "playwright-core": "^1.66.1",
+    "typescript": "5.9.3",
+    "vite": "^6.4.6"
   }
 }
