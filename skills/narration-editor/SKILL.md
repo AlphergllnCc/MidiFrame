@@ -49,9 +49,9 @@ exported with 「导出 Spec JSON」 and the same spec drives `render_still` /
 4. `render_still` at a frame inside a cue (global `frame` ≈ `startSec × fps`,
    `fps` from `layout.fps`) → `inspect_frame` → confirm the cue text is visible
    and not clipped. Pass the whole spec; the narration is read from it.
-5. `render_video profile="preview"` (1080 low bitrate; default). Inspect frames
+5. `render_video (spec.output.profile="preview")` (1080 low bitrate; default). Inspect frames
    across cue boundaries and in gaps. Get user / host acceptance.
-6. Only after acceptance: `render_video profile="final"` (3840×2160, ≥32 Mbps,
+6. Only after acceptance: `render_video (spec.output.profile="final")` (3840×2160, ≥32 Mbps,
    target 48 Mbps). Deliver artifacts, metrics and warnings; list every cue that
    was not rendered or that still overlaps unconfirmed.
 

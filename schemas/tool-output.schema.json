@@ -12,6 +12,7 @@
     "message": { "type": "string", "description": "Human/agent-readable detail, present on errors and some successes." },
     "artifacts": { "type": "array", "items": { "$ref": "#/$defs/artifact" } },
     "metrics": { "type": "object", "additionalProperties": true },
+    "nextStep": { "type": "object", "description": "Optional next tool and known parameter values. argumentsPartial and requires are not a complete call; fill missing paths. Respect all render approval gates.", "additionalProperties": true },
     "warnings": { "type": "array", "items": { "type": "string" } },
     "logs": { "type": "array", "items": { "type": "string" } },
     "valid": { "type": "boolean" },

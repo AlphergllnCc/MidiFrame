@@ -317,7 +317,9 @@ function parseMidiTool(args: Record<string, any>, cwd: string): ToolResult {
   const notes = out.song.notes?.length ?? 0;
   return success({
     ...(args.summaryOnly ? { summary: summarize(out.song) } : { song: out.song, midi: out.midi }),
-    ...(out.artifacts[0]?.path ? { songPath: out.artifacts[0].path } : {}),
+    ...(out.artifacts[0]?.path ? { songPath: out.artifacts[0].path,
+      nextStep:{tool:"render_still",argumentsPartial:{songPath:out.artifacts[0].path},requires:["specPath (validated design)","out (new PNG path)"],note:"Use this normalized SongData with a validated/edited Spec; preview still before video."}
+    } : {}),
     artifacts: out.artifacts as unknown as ArtifactInfo[],
     warnings: out.warnings,
     logs: out.logs,
@@ -382,7 +384,9 @@ async function renderCoverTool(args: Record<string, any>, cwd: string): Promise<
 async function renderStillToolEntry(args: Record<string, any>, cwd: string): Promise<ToolResult> {
   const pre = preRender(args, cwd, true);
   const res = await renderStillTool({ spec: pre.spec, song: pre.song, specPath: pre.specPath, out: args.out, cwd, atSec: args.atSec, frame: args.frame, ...(args.entry !== undefined ? { entry: args.entry } : {}) } as RenderStillArgs);
-  return prependWarnings(res, pre.warnings);
+  const result=prependWarnings(res,pre.warnings);
+  if(result.ok&&result.artifacts[0]?.path)result.nextStep={tool:"inspect_frame",arguments:{path:result.artifacts[0].path},note:"Inspect and show the PNG; wait for approval before rendering video."};
+  return result;
 }
 
 async function renderVideoTool(args: Record<string, any>, cwd: string): Promise<ToolResult> {
@@ -503,6 +507,14 @@ export async function dispatchTool(name: string, rawArgs: unknown, options: Disp
       return failure("VALIDATION_ERROR", `Arguments for "${name}" must be a JSON object.`, { metrics: { tool: name } });
     }
     const args: Record<string, any> = (rawArgs as Record<string, any>) ?? {};
+    if (["render_video","render_still","render_contact_sheet","render_cover"].includes(name) && Object.hasOwn(args,"profile")) {
+      const requested=args.profile;
+      return failure("VALIDATION_ERROR","profile is not a top-level tool argument. Set spec.output.profile to preview or final (for specPath, patch the source Spec first with patch_spec). Remove the top-level profile.",{
+        issues:[{path:"/profile",severity:"error",message:"Move profile to /spec/output/profile."}],
+        metrics:{tool:name,validationErrors:1},
+        nextStep:{tool:"patch_spec",patch:{output:{profile:requested==="final"?"final":"preview"}},note:"Use a new output file; final still requires accepted preview and explicit user approval."}
+      });
+    }
     const issues = validateToolArgs(name, args);
     if (issues.length) {
       return failure("VALIDATION_ERROR", `Invalid arguments for "${name}":\n${formatIssues(issues)}`, {

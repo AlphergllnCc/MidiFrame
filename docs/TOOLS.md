@@ -1,5 +1,7 @@
 # Tools reference
 
+Start with the [working CLI/MCP argument files](../examples/agent-quickstart/README.md). When a result includes nextStep, it identifies the next tool plus known arguments; argumentsPartial and requires identify missing values rather than an executable call. The render tier is always spec.output.profile, never a root tool parameter.
+
 Thirteen tools, one implementation. MCP, CLI, TypeScript API and the demo scripts all call `dispatchTool(name, args, { cwd })` in [`src/tools/index.ts`](../src/tools/index.ts).
 
 - Tool **arguments** are validated against `schemas/tool-input.schema.json#/$defs/<tool>`.

@@ -32,12 +32,14 @@ v0.3.1 采用 **CC BY-NC-SA 4.0 源码可用、非商业性、相同方式共享
 **画面编排**　可选的 `effects` 配置支持解说词联动、齐奏反馈、力度响应、轨道镜头和带时间戳的和弦。配置与时间基准见 [Spec 文档](docs/SPEC.md)。未提供的和弦与解说词保持空白。
 
 ## 给 Agent 用（30 秒）
+- **只想一句话改当前作品？** 在 Studio 顶栏点「让 Agent 改当前作品」，填写一句要求，复制当前任务、下载设计 JSON；和原始 MIDI/录音一起交给 Agent。它返回的完整 Spec JSON 直接拖回工作台，先对比再应用，支持撤销。设置时间轴入点和出点，可单独导出 1080 选段，而非整曲。
+- **[直接照抄的实测样例（CLI/MCP 共用 JSON 参数）](examples/agent-quickstart/README.md)**：换蓝橙配色与栏宽、产出静帧与一秒样片。档位写入 spec.output.profile，绝不是 render_video 顶层参数。
 
 - **宿主 Agent 接入（推荐）**：把 [MCP 配置](#mcp-server-配置) 粘进 `mcpServers`（stdio，`node dist/mcp/server.js`，需 Node ≥ 20 且先 `npm install`）；或直接在 Studio 点顶栏 **「给 Agent 用 · AI 接入」**，一键复制 MCP 配置、CLI 命令与 Prompt。
 - **把任务交给 Agent**：复制 [给 Agent 的 Prompt](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent)，或把 [Agent Skills](skills/README.md)（`midi-breakdown`、`spec-design`、`qa-checklist`、`narration-editor`）装进宿主的 skill 目录。只改 spec，不改组件；缺省数据不编造；交付 artifacts + metrics + warnings。
-- **硬门禁（先预览，后 4K）**：`describe_capabilities → get_schema(spec) → parse_midi → validate_spec/resolve_spec → render_cover（可选）→ render_still 1080 → inspect_frame → 用户确认静帧 → render_video profile=preview（1080 低码率）→ inspect_frame / 抽帧 → 用户验收预览并明确点头 → 只有这时才 render_video profile=final（3840×2160 高码率）→ 交付 artifacts + metrics + warnings`。**没有确认静帧 / 预览之前绝不渲 4K，也绝不静默降分辨率或降码率。** 详见下文「交付档位：preview 1080 与 final 4K（硬门禁）」与 [skills/midi-breakdown/SKILL.md](skills/midi-breakdown/SKILL.md)。
+- **硬门禁（先预览，后 4K）**：`describe_capabilities → get_schema(spec) → parse_midi → validate_spec/resolve_spec → render_cover（可选）→ render_still 1080 → inspect_frame → 用户确认静帧 → render_video (spec.output.profile=preview)（1080 低码率）→ inspect_frame / 抽帧 → 用户验收预览并明确点头 → 只有这时才 render_video (spec.output.profile=final)（3840×2160 高码率）→ 交付 artifacts + metrics + warnings`。**没有确认静帧 / 预览之前绝不渲 4K，也绝不静默降分辨率或降码率。** 详见下文「交付档位：preview 1080 与 final 4K（硬门禁）」与 [skills/midi-breakdown/SKILL.md](skills/midi-breakdown/SKILL.md)。
 - **不接 MCP 也能跑**：`node dist/cli/index.js describe_capabilities`（stdout 只有一行 JSON），或 TypeScript API `dist/api.js`；接入后 3 步自检见 [AI_USAGE.md](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent)。
-- **解说词在 Studio 里写完再交给 Agent**：用户在 Studio 的 **「解说词」** 标签页对着成片时间轴写 cue → 导出 Spec JSON（`spec.narration.cues`，**全局秒**）→ Agent 校验/解析同一份 spec，在某个 cue 内的帧 `render_still` 确认文字出现 → `render_video profile="preview"` → 验收后才 `profile="final"`。**严禁编造或改写用户解说词。** 见 [skills/narration-editor/SKILL.md](skills/narration-editor/SKILL.md) 与 [docs/SPEC.md#narration-added-in-v02](docs/SPEC.md#narration-added-in-v02)。
+- **解说词在 Studio 里写完再交给 Agent**：用户在 Studio 的 **「解说词」** 标签页对着成片时间轴写 cue → 导出 Spec JSON（`spec.narration.cues`，**全局秒**）→ Agent 校验/解析同一份 spec，在某个 cue 内的帧 `render_still` 确认文字出现 → `render_video (spec.output.profile="preview")` → 验收后才 `profile="final"`。**严禁编造或改写用户解说词。** 见 [skills/narration-editor/SKILL.md](skills/narration-editor/SKILL.md) 与 [docs/SPEC.md#narration-added-in-v02](docs/SPEC.md#narration-added-in-v02)。
 
 面板截图：[docs/ui-spec-studio-agent.png](docs/ui-spec-studio-agent.png)（MCP 配置、CLI 命令、Prompt、硬门禁工作流与 3 步自检都在里面，可一键复制）。
 

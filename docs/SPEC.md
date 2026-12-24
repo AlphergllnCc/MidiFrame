@@ -231,7 +231,7 @@ Narration is **user-authored data in the spec**, written by the Studio 「解说
 - `validate_spec` reports `NARRATION_*` issues (`/narration/cues/<i>/text`, `/startSec`, `/endSec`, …) plus overlap / out-of-range warnings; `resolve_spec` returns the effective `narration` and warnings. Cue validation is independent of whether the block is enabled.
 - **Rendering:** `render_still` / `render_video` with the same spec include narration automatically. Pick a still frame inside a cue (`startSec ≤ frame/fps < endSec`, global). The block draws nothing outside cues, so a still in a gap is unchanged. `inspect_frame` returns `texts` in `file.texts` (from all blocks, including the active cue).
 - **Studio:** right-hand 「解说词」 tab. 「+ 添加解说词」 starts at the current playhead; drag a bar to move, drag an edge handle to trim, click to seek, edit text, `−1f/+1f`, snap to 0.1 s or 0 s, delete; overlaps show a warning. 「导出解说词 JSON」 emits `{format:"midi-breakdown-narration",formatVersion:1,timeBase:"global-sec",narration:{cues:[…]}}`; import accepts that file, `{cues:[…]}`, or a full spec; 「导出 Spec JSON」 always includes `narration`.
-- **AI loop:** user writes in Studio → export Spec JSON → `validate_spec`/`resolve_spec` → `render_still` (frame inside a cue) → inspect the text → `render_video profile="preview"` → acceptance → `profile="final"`. See [skills/narration-editor/SKILL.md](../skills/narration-editor/SKILL.md).
+- **AI loop:** user writes in Studio → export Spec JSON → `validate_spec`/`resolve_spec` → `render_still` (frame inside a cue) → inspect the text → `render_video (spec.output.profile="preview")` → acceptance → `profile="final"`. See [skills/narration-editor/SKILL.md](../skills/narration-editor/SKILL.md).
 
 ## Rules
 

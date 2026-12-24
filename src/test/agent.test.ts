@@ -116,4 +116,6 @@ test("agent quickstart argument files match strict tool schemas; wrong profile f
   assert.equal(wrong.ok,false);assert.match(wrong.message??"",/spec\.output\.profile/);
   assert.equal((wrong.issues as any[])[0].path,"/profile");
   assert.equal((wrong.nextStep as any).patch.output.profile,"preview");
+  const cap=await dispatchTool("describe_capabilities",{},{cwd});
+  assert.equal((cap.quickstart as any).sample.argsFile,"examples/agent-quickstart/video.json");
 });

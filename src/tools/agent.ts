@@ -131,6 +131,8 @@ export function patched(raw: unknown, specPath: string | null, args: PatchArgs, 
   }
   return success({
     spec, valid: true, artifacts, issues: check.issues, metrics: { keys: Object.keys(args.patch).length },
+    ...(artifacts[0]?.path?{specPath:artifacts[0].path,nextStep:{tool:"render_still",argumentsPartial:{specPath:artifacts[0].path},requires:["songPath (from parse_midi)","out (new PNG path)"],note:"Design validated. Render a preview still first."}}:{}),
+
     warnings: check.issues.filter(i => i.severity === "warning").map(i => i.path + ": " + i.message),
   });
 }

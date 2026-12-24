@@ -19,7 +19,7 @@ Use real output and `inspect_frame` / `metrics`; never pass a stage by assumptio
 
 ## B. Preview video (1080 low bitrate)
 
-- `render_video` used `profile:"preview"` or default output (not final).
+- `render_video` used `spec.output.profile:"preview"` or default output (not final).
 - `inspect_frame`: width 1920 × height 1080, 30 fps, frames/duration as expected, codec h264, file non-empty. Report the real bitrate.
 - Extract a frame with `inspect_frame {atSec, out}` and look at it: first frame/cover, a mid-timeline frame, the end card; no blank/black gaps beyond configured transitions.
 - Check warnings: missing tempo (120 BPM/4/4 fallback), missing audio (silent), absent sections/lyrics/copy.

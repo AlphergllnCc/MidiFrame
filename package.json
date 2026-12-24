@@ -58,6 +58,7 @@
     "check:links": "node scripts/check-links.mjs",
     "editor:smoke": "node scripts/editor-smoke.mjs",
     "ui:smoke": "node scripts/ui-smoke.mjs",
+    "usability:smoke": "node scripts/usability-smoke.mjs",
     "prepublishOnly": "npm run build"
   },
   "engines": {

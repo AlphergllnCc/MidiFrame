@@ -72,6 +72,7 @@ jobs:
         run: |
           npm run ui:smoke
           npm run editor:smoke
+          npm run usability:smoke
 
       - name: Upload demo artifacts
         if: always()
@@ -83,6 +84,7 @@ jobs:
             out/link-check.json
             out/ui-smoke.json
             out/editor-smoke.json
+            out/usability-smoke.json
             out/ui-*.png
             out/demo/cover.png
             out/demo/still.png

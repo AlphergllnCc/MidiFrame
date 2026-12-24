@@ -30,8 +30,8 @@ try {
   assert.ok(prompt.includes("New user audit")&&prompt.includes("demo-music.mid")&&prompt.includes("更宽左栏"));
   assert.equal(await p.locator("#agentAdvanced").getAttribute("open"),null);pass("prominent, current-project handoff; advanced protocol collapsed");
   const downloadPromise=p.waitForEvent("download");await p.locator("#downloadTaskSpec").click();const downloaded=await downloadPromise;
-  const exported=JSON.parse(fs.readFileSync(await downloaded.path(),"utf8"));exported.project.title="Agent revised";exported.theme.colors.bg="#112233";
-  exported.layout.columns.left=730;exported.layout.columns.right=1030;exported.layout.page.width=1030;
+  const exported=JSON.parse(fs.readFileSync(await downloaded.path(),"utf8"));exported.project.title="Agent revised";Object.assign(exported.theme.colors,{bg:"#112233",surface:"#2D4863",ink:"#FFFFFF",rollBg:"#101B2F",rollLane:"#243855",rollText:"#E9F4FF",accent:"#FF6030"});
+  exported.theme.textures.stage="linear-gradient(135deg,#10202C,#061429)";exported.layout.columns.left=730;exported.layout.columns.right=1030;exported.layout.page.width=1030;
   await p.locator("#helpClose").click();
   const drop=async (name,obj)=>p.locator("#dropzone").evaluate((zone,{name,obj})=>{const dt=new DataTransfer();dt.items.add(new File([JSON.stringify(obj)],name,{type:"application/json"}));zone.dispatchEvent(new DragEvent("drop",{bubbles:true,dataTransfer:dt}));},{name,obj});
   await drop("agent-revised-spec.json",exported);await p.waitForSelector("#designReview");
@@ -58,6 +58,18 @@ try {
   const actual=await response.json();assert.equal(actual.ok,true,actual.message);
   assert.equal(actual.metrics.frames,30);assert.equal(actual.metrics.width,1920);assert.equal(actual.metrics.height,1080);assert.equal(actual.metrics.hasAudio,false);
   assert.equal(actual.metrics.durationSec,1);pass("actual selected preview 30 frames / 1s / 1080p / silent");
+  if(process.env.MIDI_EDITOR_SMOKE_AUDIO){
+    await p.locator("#audioInput").setInputFiles(process.env.MIDI_EDITOR_SMOKE_AUDIO);
+    await p.waitForFunction(()=>document.querySelector("#syncAudio")?.readyState>=2,{},{timeout:60000});
+    await p.locator("#audioOffsetMs").fill("500");
+    assert.ok((await p.locator("#rangeHint").innerText()).includes("有声"));
+    // Audio attachment resets playback position but not loop for the same MIDI.
+    const original=p.waitForResponse(r=>r.url().endsWith("/api/render")&&r.request().method()==="POST",{timeout:120000});
+    await p.locator("#renderRange").click();const rr=await original;const ret=await rr.json();
+    assert.equal(ret.ok,true,ret.message);assert.equal(ret.metrics.frames,30);assert.equal(ret.metrics.hasAudio,true);
+    assert.equal(ret.metrics.audioMuxed,true);assert.ok(ret.logs.some(l=>l.includes("global start 4s")&&l.includes("offset 0.5s")));
+    pass("actual 1s selected preview includes existing QA recording with global offset");
+  }
   result.ok=true;
 }catch(e){result.error=String(e.stack||e);console.error(e);process.exitCode=1;}
 finally{await browser?.close();if(server.exitCode===null)server.kill();fs.mkdirSync(path.join(dir,"out"),{recursive:true});fs.writeFileSync(path.join(dir,"out/usability-smoke.json"),JSON.stringify(result,null,2));}

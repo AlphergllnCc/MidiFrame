@@ -5,7 +5,42 @@
       "colors": {
         "bg": "#10202C",
         "accent": "#FF6030",
-        "ink": "#F4F0E6"
+        "ink": "#F4F0E6",
+        "surface": "#182C3F",
+        "muted": "#C6CEDB",
+        "hairline": "#536A82",
+        "accentDeep": "#FF6030",
+        "rollBg": "#07162A",
+        "rollLane": "#12243C",
+        "rollText": "#F4F0E6",
+        "rollBorder": "#405B7D",
+        "rollLaneBorder": "#334B68",
+        "coverBg": "#07162A",
+        "coverAccent": "#FF6030",
+        "endBg": "#07162A",
+        "endAccent": "#FF6030",
+        "note": "#FF6030",
+        "playhead": "#EAF4FF",
+        "sectionPillBg": "#FF6030",
+        "sectionPillInk": "#07162A",
+        "particles": "#FF6030",
+        "frame": "#FF6030",
+        "progressFill": "#FF6030",
+        "rollMuted": "#B9D0E8",
+        "rollFaint": "#8AA2BD",
+        "noteLabel": "#07162A"
+      },
+      "textures": {
+        "stage": "radial-gradient(120% 130% at 82% 0%, rgba(255,96,48,0.11), transparent 58%), linear-gradient(135deg,#10202C,#061429)",
+        "cover": "linear-gradient(90deg, rgba(7,22,42,0.97),rgba(7,22,42,0.08))",
+        "end": "radial-gradient(100% 130% at 50% 10%,#264963,#07162A 70%)"
+      },
+      "tracks": {
+        "lead-synth": "#FF8E4D",
+        "bass": "#68BDFE",
+        "electric-keys": "#D2DCEF",
+        "pad-strings": "#BC8FF5",
+        "drum-kit": "#F5C769"
       }
     },
     "layout": {
