@@ -19,7 +19,7 @@
 - **把任务交给 Agent**：复制 [给 Agent 的 Prompt](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent)，或把 [Agent Skills](skills/README.md)（`midi-breakdown`、`spec-design`、`qa-checklist`、`narration-editor`）装进宿主的 skill 目录。只改 spec，不改组件；缺省数据不编造；交付 artifacts + metrics + warnings。
 - **硬门禁（先预览，后 4K）**：`describe_capabilities → get_schema(spec) → parse_midi → validate_spec/resolve_spec → render_cover（可选）→ render_still 1080 → inspect_frame → 用户确认静帧 → render_video profile=preview（1080 低码率）→ inspect_frame / 抽帧 → 用户验收预览并明确点头 → 只有这时才 render_video profile=final（3840×2160 高码率）→ 交付 artifacts + metrics + warnings`。**没有确认静帧 / 预览之前绝不渲 4K，也绝不静默降分辨率或降码率。** 详见下文「交付档位：preview 1080 与 final 4K（硬门禁）」与 [skills/midi-breakdown/SKILL.md](skills/midi-breakdown/SKILL.md)。
 - **不接 MCP 也能跑**：`node dist/cli/index.js describe_capabilities`（stdout 只有一行 JSON），或 TypeScript API `dist/api.js`；接入后 3 步自检见 [AI_USAGE.md](docs/AI_USAGE.md#给-agent-用把接入方式交给宿主-agent)。
-- **解说词在 Studio 里写完再交给 Agent**：用户在 Studio 的 **「解说词」** 标签页对着成片时间轴写 cue → 导出 Spec JSON（`spec.narration.cues`，**全局秒**）→ Agent 校验/解析同一份 spec，在某个 cue 内的帧 `render_still` 确认文字出现 → `render_video profile="preview"` → 验收后才 `profile="final"`。**严禁编造或改写用户解说词。** 见 [skills/narration-editor/SKILL.md](skills/narration-editor/SKILL.md) 与 [docs/SPEC.md#narration](docs/SPEC.md#narration)。
+- **解说词在 Studio 里写完再交给 Agent**：用户在 Studio 的 **「解说词」** 标签页对着成片时间轴写 cue → 导出 Spec JSON（`spec.narration.cues`，**全局秒**）→ Agent 校验/解析同一份 spec，在某个 cue 内的帧 `render_still` 确认文字出现 → `render_video profile="preview"` → 验收后才 `profile="final"`。**严禁编造或改写用户解说词。** 见 [skills/narration-editor/SKILL.md](skills/narration-editor/SKILL.md) 与 [docs/SPEC.md#narration-added-in-v02](docs/SPEC.md#narration-added-in-v02)。
 
 面板截图：[docs/ui-spec-studio-agent.png](docs/ui-spec-studio-agent.png)（MCP 配置、CLI 命令、Prompt、硬门禁工作流与 3 步自检都在里面，可一键复制）。
 
@@ -36,7 +36,7 @@
 | **渲染引擎** | 基于 **Remotion 4**（`bundle` → `selectComposition` → `renderStill` / `renderMedia`），可选 `ffmpeg` 混流音频、`ffprobe` 读取媒体信息。 |
 | **内置区块（Blocks）** | `cover`、`header`、`midiRoll`、`lyrics`、`footer`、`endCard`、`overlay`、`narration`；支持 `registerBlock(name, component)` 扩展自定义区块。 |
 | **自带 Demo** | 包含 8 小节原创合成的 CC BY 4.0 MIDI、默认深绿配色方案，以及一套完全不同的暖纸衬线配色方案，不含任何第三方歌曲、音频、图片或歌词。 |
-| **Spec Studio** | 本地单用户工作台（`npm run studio`），现为 W3 瑞士野场视觉：拖入 MIDI → `@remotion/player` 实时预览 → schema 驱动表单编辑主题、布局/规则与区块 props → **解说词编辑器（成片时间轴）** → 导出 spec → Agent 交接面板 → 渲染封面/静帧、预览 1080 与带确认门禁的 4K。截图：[docs/ui-spec-studio-swiss.png](docs/ui-spec-studio-swiss.png)、[解说词编辑器](docs/ui-narration-editor.png)、[Agent 面板](docs/ui-spec-studio-agent.png)。 |
+| **Spec Studio** | 本地单用户工作台（`npm run studio`），白底瑞士国际主义视觉（白色外壳、发丝边、黑色正文、Helvetica 系统字体；只有预览舞台保留深色）：拖入 MIDI → `@remotion/player` 实时预览 → schema 驱动表单编辑主题、布局/规则与区块 props → **解说词编辑器（成片时间轴）** → 导出 spec → Agent 交接面板 → 渲染封面/静帧、预览 1080 与带确认门禁的 4K。截图：[docs/ui-spec-studio.png](docs/ui-spec-studio.png)、[解说词编辑器](docs/ui-narration-editor.png)、[Agent 面板](docs/ui-spec-studio-agent.png)。 |
 | **Agent Skills** | `skills/` 提供带 YAML frontmatter 的宿主 Agent 技能：`midi-breakdown`（工作流、预览→4K 门禁、交付）、`spec-design`（配色/版式/区块/规则）、`qa-checklist`（静帧/预览/4K 验收清单）、`narration-editor`（用户解说词 cue、全局时间基准、禁止编造）。把 `skills/` 放进宿主的 skill 目录，或把某个 `SKILL.md` 贴进 system prompt；见 [skills/README.md](skills/README.md)。 |
 
 ---
@@ -102,15 +102,15 @@
 
 ## Spec Studio（本地工作台）
 
-![MidiFrame Spec Studio W3 三栏工作台](docs/ui-spec-studio-swiss.png)
+![MidiFrame Spec Studio 白底瑞士三栏工作台](docs/ui-spec-studio-swiss.png)
 
 Spec Studio 是跑在本机 `127.0.0.1` 上的**单用户**工作台（不上云、无账号、无遥测）。它复用与 MCP / CLI / API 相同的 spec、Remotion 合成和工具层——预览看到什么，正式渲染就是什么。
 
 - **左栏 · 素材**：拖入 `.mid`（必需）、可选音频与可选 `meta.json`；切换三套预设（深绿 Deep Green、暖纸 Warm Paper、瑞士网格 Swiss Grid）；逐轨开关显示。
 - **中栏 · 实时画布**：真实的 `@remotion/player` 预览渲染合成；支持播放/暂停、拖动时间轴、读取帧号/时间、在正片与封面间切换。改主题色或 `rules.playheadX` 等立即生效，无需重启服务。
 - **右栏 · 参数面板**：schema 驱动表单，编辑**主题**（颜色、字体）、**布局与规则**、**区块**（`enabled`、props）与独立的 **解说词** 标签页；另有 JSON 模式编辑整份 spec（动效、输出、自定义 token）。顶部可校验 spec、导出当前 spec JSON，或复制给 AI / MCP 配置的交接提示。
-- **解说词编辑器**：右栏第四个标签页，直接对着成片时间轴（封面 / 内容 / 片尾，显示全局时间 + 内容时间 + 当前小节）编辑 `spec.narration.cues`。「+ 添加解说词」从当前播放头开始；可改文本、拖动整条、拖左右把手改起止、点击跳转、`-1f / +1f` 或对齐到 0.1 秒、删除；重叠会提示。播放时当前 cue 高亮并实时显示在预览里；「导出解说词 JSON」只导出 cue，「导入解说词」支持 cue JSON 或整份 spec，主「导出 Spec JSON」始终包含 `narration`。截图：[docs/ui-narration-editor.png](docs/ui-narration-editor.png)。该 block 默认启用，无 cue 覆盖时画面与未加解说词完全一致。字段/校验与 AI 闭环见 [docs/SPEC.md#narration](docs/SPEC.md#narration) 与 [skills/narration-editor/SKILL.md](skills/narration-editor/SKILL.md)。
-- **改成你自己的（W3 设计系统）**：所有 W3 颜色、字体栈、间距 token 都在 [`studio/src/tokens.css`](studio/src/tokens.css)——改 `--field`、`--paper`、`--deep`、`--amber` 即可整套换肤。logo 路径、产品名、kicker、标语与快捷键在 [`studio/src/brand.ts`](studio/src/brand.ts)（Alpherg logo：`studio/public/assets/alpherg-logo-{white,dark}.svg`）。三套 preset 就是 `examples/demo/*.spec.json`，复制一份即可加自己的。结构上已拆出 [`NarrationPanel.tsx`](studio/src/NarrationPanel.tsx) 与 schema 表单 [`schema-form.tsx`](studio/src/schema-form.tsx)，token 表与外壳 [`App.tsx`](studio/src/App.tsx)；地图与「改 X 去哪」见 [studio/README.md](studio/README.md)。
+- **解说词编辑器**：右栏第四个标签页，直接对着成片时间轴（封面 / 内容 / 片尾，显示全局时间 + 内容时间 + 当前小节）编辑 `spec.narration.cues`。「+ 添加解说词」从当前播放头开始；可改文本、拖动整条、拖左右把手改起止、点击跳转、`-1f / +1f` 或对齐到 0.1 秒、删除；重叠会提示。播放时当前 cue 高亮并实时显示在预览里；「导出解说词 JSON」只导出 cue，「导入解说词」支持 cue JSON 或整份 spec，主「导出 Spec JSON」始终包含 `narration`。截图：[docs/ui-narration-editor.png](docs/ui-narration-editor.png)。该 block 默认启用，无 cue 覆盖时画面与未加解说词完全一致。字段/校验与 AI 闭环见 [docs/SPEC.md#narration-added-in-v02](docs/SPEC.md#narration-added-in-v02) 与 [skills/narration-editor/SKILL.md](skills/narration-editor/SKILL.md)。
+- **改成你自己的（白底瑞士设计系统）**：所有外壳颜色、字体栈、间距 token 都在 [`studio/src/tokens.css`](studio/src/tokens.css)——改 `--field`（场色）、`--paper`（面板白）、`--deep`/`--ink`（黑墨）、`--amber`（唯一克制的强调色）即可整套换肤；`studio/src/white.css` 是叠在结构样式 `swiss.css` 上的白底主题层。logo 路径、产品名、kicker、标语与快捷键在 [`studio/src/brand.ts`](studio/src/brand.ts)。白底外壳使用 **黑色版** Alpherg logo（`studio/public/assets/alpherg-logo-dark.svg`）；白版留给深色场。三套 preset 就是 `examples/demo/*.spec.json`，复制一份即可加自己的。结构上已拆出 [`NarrationPanel.tsx`](studio/src/NarrationPanel.tsx) 与 schema 表单 [`schema-form.tsx`](studio/src/schema-form.tsx)，token 表与外壳 [`App.tsx`](studio/src/App.tsx)；地图与「改 X 去哪」见 [studio/README.md](studio/README.md)。
 - **Agent 交接**：顶栏显眼的 **「给 Agent 用 · AI 接入」** 按钮（以及左栏提示）打开交接面板：真实 MCP 配置 + 复制按钮、最短 CLI/API 命令、可直接粘贴给 Agent 的 Prompt、预览→4K 硬门禁工作流、3 步自检命令。截图：[docs/ui-spec-studio-agent.png](docs/ui-spec-studio-agent.png)。
 - **动作**：校验、渲染封面 PNG、渲染静帧 PNG、**预览 1080**（默认；`profile: "preview"`，CRF 28）、**渲成片 4K**（`profile: "final"`，48 Mbps hard-CBR）——服务端串行执行。4K 按钮带确认提示，只应在预览验收通过后再点。`docs/ui-spec-studio.png` 是冒烟测试拍下的真实截图，`out/ui-smoke.json` 是机器可读报告。
 
@@ -316,13 +316,14 @@ midi-breakdown-kit/
 │  ├─ engine/blocks/  内置区块，含 NarrationBlock（token 驱动的解说词叠层）
 │  ├─ test/        node:test 测试
 │  └─ api.ts       公共 TypeScript 接口
-├─ studio/         React + Vite + @remotion/player 的 Spec Studio 源码（W3 视觉）
-│  ├─ src/tokens.css   全部 W3 颜色/字体/间距 token（换肤改这里）
+├─ studio/         React + Vite + @remotion/player 的 Spec Studio 源码（白底瑞士视觉）
+│  ├─ src/tokens.css   全部外壳颜色/字体/间距 token（换肤改这里）
 │  ├─ src/brand.ts     logo 路径、产品名、kicker、文档链接、快捷键
 │  ├─ src/NarrationPanel.tsx  解说词时间轴编辑器
 │  ├─ src/schema-form.tsx     schema 驱动字段
 │  ├─ src/App.tsx      外壳（顶栏 / 左栏 / 中栏 / 右栏切换）
-│  ├─ src/swiss.css    W3 布局与组件样式（只消费 token）
+│  ├─ src/swiss.css    结构布局与组件样式
+│  ├─ src/white.css    白底瑞士主题层：白底外壳、黑墨、Helvetica、方角控件
 │  └─ README.md        目录结构 + 改颜色/logo/文案/字段的说明
 ├─ schemas/        spec / tool-input / tool-output JSON Schema（draft 2020-12）
 ├─ examples/demo/  合成 MIDI、meta、song、三套 spec、原创 SVG 素材（CC BY 4.0）

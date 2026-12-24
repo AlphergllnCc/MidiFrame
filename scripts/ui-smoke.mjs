@@ -204,6 +204,13 @@ try {
       bodyBg: getComputedStyle(document.body).backgroundColor,
       agentBg: getComputedStyle(document.querySelector("#helpOpen")).backgroundColor,
       panelRadius: getComputedStyle(document.querySelector(".panel.left")).borderRadius,
+      topbarBg: getComputedStyle(document.querySelector(".topbar")).backgroundColor,
+      bodyFont: getComputedStyle(document.body).fontFamily,
+      brandFont: getComputedStyle(document.querySelector(".brand-title")).fontFamily,
+      brandSpacing: getComputedStyle(document.querySelector(".brand-title")).letterSpacing,
+      eyebrowFont: getComputedStyle(document.querySelector(".eyebrow")).fontFamily,
+      eyebroSpacing: getComputedStyle(document.querySelector(".eyebrow")).letterSpacing,
+      stageBg: getComputedStyle(document.querySelector(".stage")).backgroundColor,
     };
   });
   result.measurements.layout = layout;
@@ -217,11 +224,14 @@ try {
   record("layout.presetsAndTracks", layout.presets === 3 && layout.tracks === 5, `presets=${layout.presets} tracks=${layout.tracks}`);
   record("validation.initialValid", /Spec 有效/.test(layout.validation ?? ""), layout.validation);
   const w3Ok =
-    layout.field === "#2856a0" && layout.paper === "#f7f3e8" && layout.deep === "#0c0b0a" && layout.amber === "#e39a5c" &&
-    layout.bodyBg === "rgb(40, 86, 160)" && layout.agentBg === "rgb(12, 11, 10)" && layout.panelRadius === "0px" &&
-    parseFloat(layout.brandTitle) >= 40 && !!layout.brandLogo && /alpherg-logo-white\.svg/.test(layout.brandLogo.src ?? "") && layout.brandLogo.natural[0] > 0 &&
+    layout.field === "#fbfbf9" && layout.paper === "#ffffff" && layout.deep === "#111111" && layout.amber === "#e39a5c" &&
+    layout.bodyBg === "rgb(251, 251, 249)" && layout.topbarBg === "rgb(255, 255, 255)" && layout.stageBg === "rgb(12, 11, 10)" &&
+    layout.agentBg === "rgb(17, 17, 17)" && layout.panelRadius === "0px" &&
+    /Helvetica Neue/.test(layout.bodyFont) && /Helvetica Neue/.test(layout.brandFont) && /Helvetica Neue/.test(layout.eyebrowFont) &&
+    parseFloat(layout.brandSpacing) < 0 && parseFloat(layout.brandSpacing) > -2.5 && parseFloat(layout.eyebroSpacing) <= 0.8 &&
+    parseFloat(layout.brandTitle) >= 40 && !!layout.brandLogo && /alpherg-logo-dark\.svg/.test(layout.brandLogo.src ?? "") && layout.brandLogo.natural[0] > 0 &&
     layout.brandLogo.rendered[1] === 54 && Math.abs(layout.brandLogo.rendered[0] / layout.brandLogo.rendered[1] - 16 / 9) < 0.03;
-  result.measurements.swissChrome = { tokens: { field: layout.field, paper: layout.paper, deep: layout.deep, amber: layout.amber }, bodyBg: layout.bodyBg, brandTitle: layout.brandTitle, brandLogo: layout.brandLogo };
+  result.measurements.swissChrome = { tokens: { field: layout.field, paper: layout.paper, deep: layout.deep, amber: layout.amber }, bodyBg: layout.bodyBg, topbarBg: layout.topbarBg, stageBg: layout.stageBg, fonts: { body: layout.bodyFont, brand: layout.brandFont, eyebrow: layout.eyebrowFont }, brandSpacing: layout.brandSpacing, brandTitle: layout.brandTitle, brandLogo: layout.brandLogo };
   record("layout.swissChromeAndLogo", w3Ok, `field=${layout.field} body=${layout.bodyBg} brand=${layout.brandTitle} logo=${layout.brandLogo?.rendered?.join("x")} (${layout.brandLogo?.src})`);
   await page.screenshot({ path: path.join(OUT, "ui-smoke-initial.png") });
 

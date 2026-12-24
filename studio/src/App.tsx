@@ -644,7 +644,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <img className="brand-logo" src={STUDIO_BRAND.logoWhite} alt={`${STUDIO_BRAND.owner} logo`} />
+            <img className="brand-logo" src={STUDIO_BRAND.logoDark} alt={`${STUDIO_BRAND.owner} logo`} />
           <div className="brand-text">
             <div className="brand-kicker">{STUDIO_BRAND.kicker}</div>
             <div className="brand-title">{STUDIO_BRAND.product}</div>

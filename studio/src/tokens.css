@@ -1,41 +1,46 @@
 /* ==========================================================================
    Spec Studio design tokens — edit THIS file to re-theme the whole chrome.
-   W3 Swiss: cobalt field, warm paper, near-black blocks, one sole amber.
+   White Swiss: near-white field, white panels, hairline rules, black ink.
+   One restrained amber is left for a warning dot; cobalt is a second option.
    The composition rendered inside the Player is unchanged by this file:
-   video visuals come from a Spec's theme/ layout, not from Studio chrome.
+   video visuals come from a Spec's theme / layout, not from Studio chrome.
+   Logo, brand copy and default presets live in brand.ts.
    ========================================================================== */
 :root {
-  /* palette — the four decisions */
-  --field: #2856a0;
-  --paper: #f7f3e8;
-  --deep: #0c0b0a;
+  /* palette — the decisions */
+  --ink: #111111;
+  --field: #fbfbf9;
+  --paper: #ffffff;
+  --deep: #111111;
   --amber: #e39a5c;
-  --sand: #d9d4c6;
-  --mist: #c2d2e8;
+  --cobalt: #2856a0;
+  --sand: #d8d6d0;
+  --mist: #e5e5e5;
 
-  /* semantic aliases (legacy rule names resolve to the W3 palette) */
+  /* semantic aliases (legacy rule names follow the white Swiss chrome) */
   --bg: var(--field);
   --bg-glow: var(--field);
-  --panel: transparent;
-  --panel-2: rgba(12, 11, 10, 0.26);
-  --panel-3: rgba(12, 11, 10, 0.4);
-  --line: rgba(247, 243, 232, 0.28);
-  --line-soft: rgba(247, 243, 232, 0.16);
-  --text: var(--paper);
-  --muted: rgba(247, 243, 232, 0.74);
-  --dim: rgba(247, 243, 232, 0.52);
-  --accent: var(--paper);
-  --accent-strong: var(--paper);
-  --accent-ink: var(--deep);
-  --ok: var(--paper);
-  --warn: #ffd9bd;
-  --err: #ffb4a4;
+  --panel: #ffffff;
+  --panel-2: #f4f4f2;
+  --panel-3: #ecebe8;
+  --line: #e5e5e5;
+  --line-soft: #ececec;
+  --line-strong: #c9c8c4;
+  --text: var(--ink);
+  --muted: #5f5f5f;
+  --dim: #6b6b6b;
+  --accent: var(--ink);
+  --accent-strong: var(--ink);
+  --accent-ink: #ffffff;
+  --ok: var(--ink);
+  --warn: #8a4b16;
+  --err: #b3261e;
 
-  /* type — Helvetica/Inter/system sans for words, mono for numbers/params */
-  --sans: "Helvetica Neue", Inter, system-ui, Arial, "PingFang SC", "Noto Sans SC",
-    "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+  /* type — neo-grotesque system stack for words, mono only for data/code */
+  --sans: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", "PingFang SC",
+    "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --mono: ui-monospace, "SF Mono", Consolas, "Cascadia Mono", monospace;
-  --label: "Helvetica Neue", Inter, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --label: var(--sans);
 
   /* chrome type scale — exactly four sizes: 56 / 22 / 14 / 12 */
   --t-micro: 12px;
@@ -45,5 +50,5 @@
 
   /* rhythm — 48px page margin at the 1920 reference, 32px inner field */
   --field-pad: 32px;
-  --chrome-rule: rgba(247, 243, 232, 0.24);
+  --chrome-rule: #e5e5e5;
 }

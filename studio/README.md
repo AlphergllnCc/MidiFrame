@@ -1,7 +1,8 @@
 # Spec Studio (source)
 
-Local, single-user browser workbench for `midi-breakdown-kit` (W3 Swiss-field
-look). It is a Vite + React + `@remotion/player` app served by
+Local, single-user browser workbench for `midi-breakdown-kit` (white Swiss
+look: white chrome, hairline rules, black ink, Helvetica system type, square
+controls; only the preview stage is dark). It is a Vite + React + `@remotion/player` app served by
 `dist/ui/server.js`; the browser only talks to `127.0.0.1`.
 
 ## Run / build
@@ -21,15 +22,16 @@ port; `MIDI_STUDIO_NO_OPEN=1` skips the browser.
 
 | File | Responsibility |
 | --- | --- |
-| `src/tokens.css` | **All W3 design tokens** — colours (`--field`, `--paper`, `--deep`, `--amber`, `--sand`, `--mist`), legacy aliases, font stacks (`--sans`, `--mono`), four type scales (`--t-micro`, `--t-body`, `--t-title`, `--t-display`) and spacing (`--field-pad`). Imported after the base sheet; components consume variables only. |
-| `src/brand.ts` | Brand name, product name, kicker, tagline, Alpherg logo paths (white for the cobalt field, dark for paper), docs/repo URLs and copyable shortcuts. Change product naming here, not in components. |
+| `src/tokens.css` | **All chrome design tokens** — colours (`--ink`, `--field` `#fbfbf9`, `--paper` `#ffffff`, `--deep` `#111111`, `--amber` `#e39a5c`, `--cobalt`, `--sand`, `--mist`), semantic aliases, font stacks (`--sans`: Helvetica Neue → Helvetica → Arial → Liberation Sans → PingFang SC / Noto Sans SC / Microsoft YaHei; `--mono`: `ui-monospace, "SF Mono", Consolas`), four type scales (`--t-micro`, `--t-body`, `--t-title`, `--t-display` = 12/14/22/56 px) and spacing (`--field-pad`). Edit this file to re-theme; components consume variables only. |
+| `src/brand.ts` | Brand name, product name, kicker, tagline, Alpherg logo paths (the white chrome uses the **black** `logoDark` = `alpherg-logo-dark.svg`; `logoWhite` is kept for dark fields), docs/repo URLs and copyable shortcuts. Change product naming or swap the logo here, not in components. |
 | `public/assets/alpherg-logo-white.svg`, `alpherg-logo-dark.svg` | The Alpherg 16:9 logo, used unchanged (no recolour, no outline/shadow). |
-| `src/swiss.css` | W3 layout and every component style: field, topbar, 3 columns, preview, inspector, narration timeline, agent modal. All colours go through `var(--…)`. |
-| `src/styles.css` | Earlier base sheet (kept for form primitives and the old variables referenced by legacy selectors); `tokens.css` maps the old names onto the W3 tokens. |
+| `src/swiss.css` | Structural layout and component style sheet: topbar, 3 columns, preview, inspector, narration timeline, agent modal. The white theme is layered on top by `white.css`. |
+| `src/white.css` | White-Swiss layer: white/off-white surfaces, black ink, hairlines, Helvetica type overrides, square controls, light inputs and white agent modal; the stage stays `#0c0b0a`. Re-theme via `tokens.css` first. |
+| `src/styles.css` | Earlier base sheet (kept for form primitives and old variable names); `tokens.css` maps the legacy names onto the white tokens. |
 | `src/App.tsx` | State owner + shell: topbar, source/preset/track column, preview column, inspector switch and the agent modal. It is large; the two most stateful areas are already separate modules (below). |
 | `src/NarrationPanel.tsx` | Narration cue editor: global timeline, add at playhead, cue rows, drag/move/resize, snap/nudge, overlap warning, import/export, on-screen toggle. |
 | `src/schema-form.tsx` | Generic schema-driven field renderer for theme/layout/rules/blocks. |
-| `src/main.tsx` | Mounts the app and imports the sheets in order: `styles.css` → `tokens.css` → `swiss.css`. |
+| `src/main.tsx` | Mounts the app and imports the sheets in order: `styles.css` → `tokens.css` → `swiss.css` → `white.css`. |
 | `index.html`, `vite.config.ts`, `tsconfig.json` | Vite entry (outputs `../dist/studio`), preview proxy, TS config. |
 
 The server that feeds page data, lists presets, validates specs and serialises
@@ -37,14 +39,21 @@ render requests lives outside this folder in `../src/ui/server.ts`.
 
 ## Change the look
 
-1. **Colours:** edit the first block of `src/tokens.css`:
-   `--field` (cobalt background), `--paper` (warm paper), `--deep` (near black),
-   `--amber` (the one signal accent). Everything else derives from these plus
-   `--sand` / `--mist`; nothing in CSS hard-codes a hex value.
-2. **Type:** swap `--sans` (Helvetica Neue → system-ui) and `--mono`; sizes are
-   the four `--t-*` tokens. Body copy stays at 14 px, labels at 12 px.
+1. **Colours:** edit `src/tokens.css`: `--field` is the near-white field
+   (`#fbfbf9`), `--paper` the white surface (`#ffffff`), `--deep`/`--ink` the
+   black ink (`#111111`), `--amber` the single restrained signal accent. The
+   stage colour lives only in `src/white.css` (`.stage { background:#0c0b0a }`).
+   For a dark field, darken `--field`/`--paper` and swap the semantic aliases in
+   `tokens.css`; `white.css` is the small layer that assumes a light chrome.
+2. **Type:** `--sans` is the Swiss neo-grotesque system stack
+   (`"Helvetica Neue", Helvetica, Arial, "Liberation Sans", "PingFang SC",
+   "Noto Sans SC", "Microsoft YaHei", sans-serif`); `--mono` is only for
+   numbers, code and parameters. Titles use 56 px/700 at −0.02 em; labels 11–12 px
+   at 0.04–0.06 em; body 14 px. No Jost, no condensed display faces.
 3. **Logo / brand:** put files in `public/assets/` and edit paths + names in
-   `src/brand.ts`. Keep the aspect ratio (16:9) when choosing a display size.
+   `src/brand.ts`. On the white chrome keep the black Alpherg logo
+   (`alpherg-logo-dark.svg`), placed top-left, unstretched and unfiltered; only
+   switch to `alpherg-logo-white.svg` if you make the header dark. Keep 16:9.
 4. **Presets:** presets are resolved from `examples/demo/spec.json`,
    `alternate.spec.json` and `swiss.spec.json`; copy one, add it to
    `PRESET_CONFIG` in `src/ui/server.ts`, and rebuild. They are real specs — no
