@@ -43,6 +43,13 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Install FFmpeg and ffprobe for media checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+          ffprobe -version
+
       - name: Check documentation links
         run: npm run check:links
 
@@ -56,7 +63,7 @@ jobs:
         run: npm run build:studio
 
       - name: Check the local runtime
-        run: npm run doctor
+        run: npm run doctor -- --media
 
       - name: Demo render (cover, still, video) — includes first-run browser download
         run: npm run demo
