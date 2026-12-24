@@ -9,10 +9,11 @@
  *
  *   2) midi-breakdown-kit-v0.1.0-studio-win64.zip
  *        Windows Spec Studio pack: the same source + prebuilt dist/ (server,
- *        CLI, MCP, engine, built Studio web app) + start.bat / START-HERE.txt.
+ *        CLI, MCP, engine, built Studio web app) + 点我启动.bat / start.bat /
+ *        点我先看.txt / START-HERE.txt.
  *        It does NOT bundle node_modules, a Node runtime, Chrome or ffmpeg:
- *        start.bat runs `npm install --omit=dev` once (network needed), then
- *        opens http://127.0.0.1:4173/. README explains this honestly.
+ *        点我启动.bat (ASCII alias start.bat) runs `npm install --omit=dev` once
+ *        (network needed), then opens http://127.0.0.1:4399/. README explains this honestly.
  *
  * Usage: node scripts/build-portable.mjs   (run after `npm run studio:build`)
  * Writes out/pack-build.json and prints one JSON summary.
@@ -59,7 +60,7 @@ function git(args) {
 if (!fs.existsSync(path.join(ROOT, "dist", "ui", "server.js")) || !fs.existsSync(path.join(ROOT, "dist", "studio", "index.html"))) {
   fail("prebuilt dist is missing; run `npm run studio:build` first");
 }
-for (const req of ["start.bat", "START-HERE.txt", "docs/ui-spec-studio.png", "docs/AI_USAGE.md", "README.zh-CN.md", "schemas/spec.schema.json"]) {
+for (const req of ["点我启动.bat", "start.bat", "点我先看.txt", "START-HERE.txt", "prompts/first-run.txt", "prompts/no-node.txt", "prompts/install-failed.txt", "prompts/no-dist.txt", "prompts/server-failed.txt", "docs/ui-spec-studio.png", "docs/AI_USAGE.md", "README.zh-CN.md", "schemas/spec.schema.json"]) {
   if (!fs.existsSync(path.join(ROOT, req))) fail(`missing required file: ${req}`);
 }
 
@@ -122,16 +123,25 @@ const manifest = {
   builtAt: new Date().toISOString(),
   platform: "win32-x64",
   prebuilt: { server: "dist/ui/server.js", studio: "dist/studio/index.html", cli: "dist/cli/index.js", mcp: "dist/mcp/server.js" },
-  bundled: { source: true, prebuiltDist: true, startBat: true, docs: true, demoAssets: true },
+  bundled: { source: true, prebuiltDist: true, startBat: true, launcherZh: "点我启动.bat", launcherAsciiAlias: "start.bat", quickNoteZh: "点我先看.txt", promptsZh: "prompts/*.txt", docs: true, demoAssets: true },
   notBundled: {
-    nodeModules: "start.bat runs `npm install --omit=dev --no-audit --no-fund` on first launch (network needed, ~30-60 s).",
+    nodeModules: "点我启动.bat / start.bat runs `npm install --omit=dev --no-audit --no-fund` on first launch (network needed, ~30-60 s).",
     nodeRuntime: "Install Node.js >= 20 separately.",
     chromeHeadlessShell: "Remotion downloads it on first render (network needed once, cached under node_modules/.remotion).",
     ffmpegProbe: "Optional; system ffmpeg/ffprobe needed for audio muxing / probe facts.",
   },
-  start: { windows: "start.bat", manual: "npm install --omit=dev --no-audit --no-fund && node dist/ui/server.js --open", url: "http://127.0.0.1:4173/" },
+  start: {
+    note: "Unzipping runs nothing. Double-click 点我启动.bat (ASCII alias start.bat) in the extracted root.",
+    windows: "点我启动.bat",
+    windowsAsciiAlias: "start.bat",
+    quickNote: "点我先看.txt",
+    manual: "npm install --omit=dev --no-audit --no-fund && node dist/ui/server.js --port 4399 --open",
+    testOverrides: "MIDI_STUDIO_PORT=4400 MIDI_STUDIO_NO_OPEN=1 (leave a running 4399 service untouched)",
+    url: "http://127.0.0.1:4399/",
+  },
   verified: {
-    uiSmoke: "18/18 checks in out/ui-smoke.json (cover rendered from UI; MP4 button only checked wired)",
+    uiSmoke: "19/19 checks in out/ui-smoke.json (AI access modal + copy, cover rendered from UI; MP4 button only checked wired)",
+    windowsLauncher: "cmd /c 点我启动.bat from an extracted Studio pack, MIDI_STUDIO_PORT=4400 + MIDI_STUDIO_NO_OPEN=1: npm install --omit=dev, /api/health 200, shutdown after test",
     demo: "674 frames, 22.4667 s, 1920x1080@30fps, H.264, 3336492 bytes",
     typecheck: "exit 0; npm test 19/19; npm run verify 9/9",
   },

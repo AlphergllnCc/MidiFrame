@@ -1,0 +1,5 @@
+
+[MidiFrame] 依赖安装失败。请检查网络后，重新双击「点我启动.bat」。
+[MidiFrame] 也可以在命令行手动运行：npm install --omit=dev --no-audit --no-fund
+[MidiFrame] 按任意键关闭本窗口。
+

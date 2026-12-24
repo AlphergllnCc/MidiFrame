@@ -1,0 +1,4 @@
+
+[MidiFrame] Studio 服务异常退出，请查看上面的报错信息。
+[MidiFrame] 按任意键关闭本窗口。
+

@@ -11,6 +11,8 @@
 
 [30 秒快速上手](#30-秒快速上手) · [MCP 配置](#mcp-server-配置) · [AI 调用指南](docs/AI_USAGE.md) · [Spec 规范文档](docs/SPEC.md) · [工具文档](docs/TOOLS.md)
 
+> **Windows 便携包（`midi-breakdown-kit-v0.1.0-studio-win64.zip`）**：解压 zip **不会**自动运行任何程序；解压后请双击根目录的 **`点我启动.bat`**（兼容名 `start.bat`，两者逻辑相同）。首次需要 Node.js ≥ 20 并联网（自动安装依赖；首次渲染下载 Chrome Headless Shell）。启动后自动打开 `http://127.0.0.1:4399/`。同目录的 `点我先看.txt` 是一句话说明；如果缺 Node 或启动失败，黑色窗口会停住显示原因。
+
 ## 给 Agent 用（30 秒）
 
 - **宿主 Agent 接入（推荐）**：把 [MCP 配置](#mcp-server-配置) 粘进 `mcpServers`（stdio，`node dist/mcp/server.js`）；或直接在 Studio 点顶栏 **「给 Agent 用 · AI 接入」**，一键复制 MCP 配置、CLI 命令与 Prompt。
@@ -114,7 +116,7 @@ npm run ui:smoke      # Playwright 冒烟：三栏、拖动/播放、主题色�
 
 `MIDI_STUDIO_PORT=4317` 可换端口；`MIDI_STUDIO_NO_OPEN=1` 阻止自动开浏览器。UI 冒烟需要 Remotion 首次渲染下载的 Chrome Headless Shell（或 `CHROME_PATH`）。**诚实范围：** MVP 表单覆盖主题、布局/规则与区块 props；动效、输出与任意自定义 token 用 JSON 标签页编辑。上传 MIDI 会替换当前会话的预览歌曲；音频封装仍是渲染期选项，预览不播放音频。快速冒烟会真的点击**渲染封面**（Remotion → PNG）并检查 MP4 按钮已接通；MP4 本体由 `npm run demo` 实测（674 帧、22.47 秒），不在约 20 秒的 UI 冒烟里重复点。
 
-**从 Windows 便携包（`midi-breakdown-kit-v0.1.0-studio-win64.zip`）启动：** 先装 Node.js ≥ 20，解压到可写目录，双击 `start.bat`。首次启动会执行 `npm install --omit=dev --no-audit --no-fund`（只装运行时依赖，需要联网），随后启动预构建的 Studio 并打开 `http://127.0.0.1:4173/`；`START-HERE.txt` 是同样内容的速览。包内带完整源码与预构建 `dist/`，但**不含 `node_modules`、Node 运行时、Chrome、ffmpeg**；要跑 `npm run demo`、`npm run verify`、`npm run ui:smoke` 或从源码构建，请先执行完整 `npm install`。
+**从 Windows 便携包（`midi-breakdown-kit-v0.1.0-studio-win64.zip`）启动：** 先装 Node.js ≥ 20，解压到可写目录（解压本身不会运行任何东西），双击根目录的 **`点我启动.bat`**（或兼容名 `start.bat`，内容相同）。首次启动会执行 `npm install --omit=dev --no-audit --no-fund`（只装运行时依赖，需要联网），随后启动预构建的 Studio，自动打开默认浏览器并访问 `http://127.0.0.1:4399/`（若端口被占用会自动顺延，以窗口打印的 URL 为准）。缺 Node/npm 时窗口会明确提示安装 Node ≥ 20 并 `pause`；安装依赖或服务异常时窗口也会停住保留报错。`点我先看.txt` 是一句话说明，`START-HERE.txt` 是详细速览。包内带完整源码与预构建 `dist/`，但**不含 `node_modules`、Node 运行时、Chrome、ffmpeg**；要跑 `npm run demo`、`npm run verify`、`npm run ui:smoke` 或从源码构建，请先执行完整 `npm install`。
 
 ## 30 秒快速上手
 
@@ -278,8 +280,11 @@ midi-breakdown-kit/
 ├─ examples/demo/  合成 MIDI、meta、song、三套 spec、原创 SVG 素材（CC BY 4.0）
 ├─ scripts/        generate-demo、demo、alternate、verify、mcp-smoke、ui-smoke、build-portable
 ├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md · ui-spec-studio.png
-├─ start.bat       Windows 便携包一键启动（缺依赖时先 npm install，再起 Studio）
+├─ 点我启动.bat    Windows 便携包一键启动（缺依赖时先 npm install，再起 Studio 并打开 4399）
+├─ start.bat       ASCII 兼容别名（与 点我启动.bat 内容相同）
+├─ 点我先看.txt     解压后先看这一句：双击哪个文件、需要什么、打开哪个 URL
 ├─ START-HERE.txt  Windows 便携包速览
+├─ prompts/        控制台中文提示（UTF-8；纯 ASCII 的 点我启动.bat 用 type 输出，避免 cmd 中文乱码）
 ├─ skill/          SKILL.md（可选 agent skill 说明）
 ├─ .github/workflows/ci.yml
 ├─ README.md / README.zh-CN.md

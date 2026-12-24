@@ -8,6 +8,8 @@
 
 [Quick start](#30-second-quick-start) · [MCP setup](#mcp-server) · [AI usage loop](docs/AI_USAGE.md) · [Spec reference](docs/SPEC.md) · [Tools reference](docs/TOOLS.md)
 
+> **Windows portable pack (`midi-breakdown-kit-v0.1.0-studio-win64.zip`)**: unzipping does **not** run anything. After unzipping, double-click **`点我启动.bat`** in the root folder (ASCII alias: `start.bat`, same logic). First run needs Node.js ≥ 20 and network access (it installs dependencies; the first render downloads Chrome Headless Shell). It opens `http://127.0.0.1:4399/` in your default browser. `点我先看.txt` is a one-glance note; if Node/npm is missing or startup fails, the console window stays open with the reason.
+
 ## Use it with an agent (30 seconds)
 
 - **Host agent setup (recommended)**: paste the [MCP config](#mcp-server) into `mcpServers` (stdio, `node dist/mcp/server.js`). In Studio, the top-bar **“给 Agent 用 · AI 接入”** panel offers one-click copies of the MCP config, CLI commands and prompt.
@@ -102,7 +104,7 @@ npm run ui:smoke      # Playwright: three columns, seek/play, accent + playheadX
 
 `MIDI_STUDIO_PORT=4317` changes the port; `MIDI_STUDIO_NO_OPEN=1` prevents auto-opening a browser. The UI smoke needs the Chrome Headless Shell that Remotion downloads on the first render (or `CHROME_PATH`). **Honest scope:** the schema form covers theme, layout/rules and block props in this MVP; motion, output and arbitrary custom tokens are editable through the JSON tab. Uploading a MIDI replaces the preview song for that session; audio mux remains a render-time option, not something the Studio preview plays. The fast smoke clicks **render cover** for real (Remotion → PNG) and checks the MP4 button is wired; the MP4 path itself is exercised by `npm run demo` (674 frames, 22.47 s; see below), not by the 20-second UI smoke.
 
-**From the Windows pack (`midi-breakdown-kit-v0.1.0-studio-win64.zip`):** install Node.js ≥ 20, unzip anywhere writable, then double-click `start.bat`. On first launch it runs `npm install --omit=dev --no-audit --no-fund` (runtime dependencies only, network needed), starts the prebuilt Studio and opens `http://127.0.0.1:4173/`. `START-HERE.txt` gives the same steps. The pack includes full source and prebuilt `dist/`, but **no `node_modules`, Node runtime, Chrome or ffmpeg**; for `npm run demo`, `npm run verify`, `npm run ui:smoke` or source builds run a full `npm install` first.
+**From the Windows pack (`midi-breakdown-kit-v0.1.0-studio-win64.zip`):** install Node.js ≥ 20, unzip anywhere writable (unzipping runs nothing), then double-click **`点我启动.bat`** in the root folder (or the ASCII alias `start.bat` — same content). On first launch it runs `npm install --omit=dev --no-audit --no-fund` (runtime dependencies only, network needed), starts the prebuilt Studio and opens `http://127.0.0.1:4399/` in your default browser (if that port is busy the server advances to the next free port and prints the URL). If Node/npm is missing, the window explains how to install Node ≥ 20 and pauses; install or server failures also pause with the error visible. `点我先看.txt` is a one-glance note and `START-HERE.txt` gives the detailed steps. The pack includes full source and prebuilt `dist/`, but **no `node_modules`, Node runtime, Chrome or ffmpeg**; for `npm run demo`, `npm run verify`, `npm run ui:smoke` or source builds run a full `npm install` first.
 
 ## MCP server
 
@@ -232,8 +234,11 @@ midi-breakdown-kit/
 ├─ examples/demo/  CC BY 4.0 demo MIDI + meta + song + three specs + original SVG assets
 ├─ scripts/        generate-demo, demo, alternate, verify, mcp-smoke, ui-smoke, build-portable
 ├─ docs/           AI_USAGE.md · SPEC.md · TOOLS.md · ui-spec-studio.png
-├─ start.bat       one-click launcher for the Windows portable pack (installs deps if needed, starts Studio)
-├─ START-HERE.txt  short orientation for the Windows portable pack
+├─ 点我启动.bat    one-click launcher for the Windows portable pack (installs deps if needed, starts Studio on 4399)
+├─ start.bat       ASCII alias (same content as 点我启动.bat)
+├─ 点我先看.txt     one-glance note: what to double-click, requirements, URL
+├─ START-HERE.txt  detailed orientation for the Windows portable pack
+├─ prompts/        Chinese console prompts (UTF-8; the ASCII-only launcher prints them via type)
 └─ .github/workflows/ci.yml
 ```
 
