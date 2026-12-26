@@ -2,6 +2,8 @@
 
 **简体中文** · [English](README.md)
 
+![MidiFrame — 规范驱动的音乐可视化](docs/midiframe-hero.png)
+
 **AI 优先、完全由规范（Spec）驱动的音乐拆解视频渲染工具包。**
 
 只需给 AI Agent 一个 **MIDI 文件** 和一份 **JSON 配置（Spec）**，即可自动生成定制封面、静态预览帧以及完整的音乐拆解短视频。

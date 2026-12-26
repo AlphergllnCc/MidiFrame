@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+![MidiFrame — spec-driven music visualization](docs/midiframe-hero.png)
+
 **AI-first, fully spec-driven toolkit for music-breakdown videos.** Give an AI agent a MIDI file and a JSON spec — get a custom cover, still frames, and a short music-breakdown video.
 
 > The primary product is an interface for AI: **MCP tools + JSON Schema + a TypeScript API + a machine-only CLI**. There is no template gallery. A local, single-user **Spec Studio** workbench is included so a human — or an AI driving a browser — can edit the same spec with a live Remotion preview and render from it; it is one more editor over the same engine, not a hosted template site. Palette, typography, copy, cover art, layout, motion, render parameters and block order are all data. The renderer ships defaults, not opinions: every built-in visual value is a `theme` / `layout` / `blocks.*.props` / `style` token you can replace.
