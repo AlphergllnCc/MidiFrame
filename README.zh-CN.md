@@ -1,4 +1,4 @@
-# midi-breakdown-kit
+# MidiFrame
 
 **简体中文** · [English](README.md)
 
